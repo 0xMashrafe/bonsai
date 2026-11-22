@@ -8,7 +8,7 @@ export const DEFAULT_STATE: AppState = {
   settings: {
     dryRun: true, liveModeAcknowledged: false, preset: 'balanced', hourlyCap: 9,
     dailyTarget: 38, activeStart: '09:00', activeEnd: '23:00',
-    ai: { provider: 'openrouter', endpoint: 'https://openrouter.ai/api/v1', model: 'openai/gpt-5.3', apiKey: '', preset: 'ai-research', customRules: '' },
+    ai: { provider: 'openrouter', endpoint: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4.1-mini', apiKey: '', preset: 'ai-research', customRules: '' },
   },
   autopilot: { status: 'idle', queue: [], totalQueued: 0, nextActionAt: null, actionTimestamps: [], actionsToday: 0, dailyDate: '', dailyTarget: 38, consecutiveFailures: 0, lockedUntil: null, lockReason: null, managedTabId: null },
   scan: { status: 'idle', tabId: null, lastRunAt: null, enrichmentActive: false, staleScrolls: 0, error: null },

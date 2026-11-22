@@ -2,12 +2,13 @@ import { defineBackground } from '#imports';
 import { applyActionResult, randomDailyTarget } from '../lib/background-engine';
 import { queueExecutionAllowed } from '../lib/autopilot';
 import { localDayKey } from '../lib/scheduler';
+import { sendWhenContentReady } from '../lib/managed-tab';
 import { createSerialExecutor } from '../lib/serial';
-import { updateSettingsSafely } from '../lib/settings';
-import { stopScan } from '../lib/scan';
+import { assertAutopilotStartAllowed, updateSettingsSafely } from '../lib/settings';
+import { startScan, stopScan } from '../lib/scan';
 import { parseBackup } from '../lib/backup';
 import type { ExtensionMessage, ExtensionResponse } from '../lib/messages';
-import { isFollowingUrl } from '../lib/page-utils';
+import { isFollowingUrl, isProfileUrl } from '../lib/page-utils';
 import { readState, mergeAccounts, queueApprovedCuts, updateState, writeState } from '../lib/storage';
 import type { Account, AppState } from '../lib/types';
 import type { ProfileActionResult } from '../lib/autopilot';
@@ -47,12 +48,11 @@ async function handle(message: ExtensionMessage, sender: chrome.runtime.MessageS
       case 'scan:start': {
         const tab = await activeFollowingTab(message.tabId ?? sender.tab?.id);
         if (!tab.id || !tab.url || !isFollowingUrl(tab.url)) throw new Error('Open https://x.com/<your-handle>/following before scanning.');
-        const state = await updateState(current => ({
-          ...current,
-          scan: { status: 'scanning', tabId: tab.id!, lastRunAt: current.scan.lastRunAt, enrichmentActive: false, staleScrolls: 0, error: null },
-          onboarding: { ...current.onboarding, visitedFollowing: true },
-        }));
-        await chrome.tabs.sendMessage(tab.id, { type: 'scan:start' });
+        const state = await startScan({
+          tabId: tab.id,
+          update: updater => updateState(updater),
+          sendStart: async tabId => chrome.tabs.sendMessage(tabId, { type: 'scan:start' }),
+        });
         return state;
       }
       case 'scan:stop': {
@@ -99,9 +99,7 @@ async function handle(message: ExtensionMessage, sender: chrome.runtime.MessageS
       case 'autopilot:queue': return updateState(current => queueApprovedCuts(current));
       case 'autopilot:start': {
         const current = await readState();
-        if (!current.autopilot.queue.length) throw new Error('Queue at least one approved cut first.');
-        if (current.autopilot.lockedUntil && Date.now() < current.autopilot.lockedUntil) throw new Error('Safety lockout is still active. Review the alert before overriding it.');
-        if (!current.settings.dryRun && !current.onboarding.dryRun) throw new Error('Complete a Dry Run before starting Live Mode.');
+        assertAutopilotStartAllowed(current);
         const now = Date.now();
         const next = await updateState(state => ({
           ...state,
@@ -162,7 +160,12 @@ async function runNextAction() {
     const tab = await getManagedTab(account, state);
     state = { ...state, autopilot: { ...state.autopilot, managedTabId: tab.id } };
     await waitForReady(tab.id);
-    const result = await chrome.tabs.sendMessage(tab.id, { type: 'autopilot:execute', dryRun: state.settings.dryRun } satisfies ExtensionMessage) as ProfileActionResult;
+    const currentTab = await chrome.tabs.get(tab.id);
+    if (!isProfileUrl(currentTab.url, account.handle)) throw new Error('The managed tab left the intended profile. No click was attempted.');
+    const result = await sendWhenContentReady<ProfileActionResult>({
+      send: () => chrome.tabs.sendMessage(tab.id, { type: 'autopilot:execute', dryRun: state.settings.dryRun, handle: account.handle } satisfies ExtensionMessage),
+      wait: settle,
+    });
     const next = applyActionResult(state, account, result ?? { status: 'skipped', detail: 'No response from the X action bridge.' }, Date.now(), Math.random);
     await writeState(next);
     await ensureAlarm();

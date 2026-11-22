@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { extractDomAccounts, isFollowingUrl, normalizeXHandle } from '../lib/page-utils';
+import { extractDomAccounts, isFollowingUrl, isProfileUrl, normalizeXHandle } from '../lib/page-utils';
 
 describe('Following page DOM fallback', () => {
   beforeEach(() => {
@@ -26,5 +26,13 @@ describe('Following page DOM fallback', () => {
     expect(normalizeXHandle('/settings')).toBeNull();
     expect(normalizeXHandle('/Valid_User')).toBe('valid_user');
     expect(normalizeXHandle('/bad-handle')).toBeNull();
+  });
+
+  it('rejects login redirects and other profiles before managed-tab actions', () => {
+    expect(isProfileUrl('https://x.com/Builder?ref=1', 'builder')).toBe(true);
+    expect(isProfileUrl('https://x.com/builder/', 'builder')).toBe(true);
+    expect(isProfileUrl('https://x.com/i/flow/login', 'builder')).toBe(false);
+    expect(isProfileUrl('https://x.com/other', 'builder')).toBe(false);
+    expect(isProfileUrl('https://example.com/builder', 'builder')).toBe(false);
   });
 });

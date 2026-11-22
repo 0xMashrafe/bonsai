@@ -1,5 +1,5 @@
 import { applyActionResult } from '../../lib/background-engine';
-import { updateSettingsSafely } from '../../lib/settings';
+import { assertAutopilotStartAllowed, updateSettingsSafely } from '../../lib/settings';
 import { parseBackup } from '../../lib/backup';
 import type { ExtensionMessage, ExtensionResponse } from '../../lib/messages';
 import { queueApprovedCuts, readState, onStateChanged, buildDemoState } from '../../lib/storage';
@@ -64,8 +64,7 @@ export function createMemoryDataSource(initialState = buildDemoState(), isDemo =
         case 'settings:update': return update(updateSettingsSafely(state, message.settings));
         case 'autopilot:queue': return update(queueApprovedCuts(state));
         case 'autopilot:start': {
-          if (!state.autopilot.queue.length) throw new Error('Queue at least one approved cut first.');
-          if (!state.settings.dryRun && !state.onboarding.dryRun) throw new Error('Complete a Dry Run before starting Live Mode.');
+          assertAutopilotStartAllowed(state);
           update({ ...state, autopilot: { ...state.autopilot, status: 'running', nextActionAt: Date.now() + 1600 } });
           const timer = setTimeout(() => {
             const handle = state.autopilot.queue[0];

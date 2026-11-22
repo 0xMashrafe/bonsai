@@ -16,7 +16,7 @@ export type ExtensionMessage =
   | { type: 'autopilot:start' }
   | { type: 'autopilot:pause' }
   | { type: 'autopilot:override' }
-  | { type: 'autopilot:execute'; dryRun: boolean }
+  | { type: 'autopilot:execute'; dryRun: boolean; handle: string }
   | { type: 'backup:replace'; serialized: string };
 
 export interface ExtensionResponse<T = unknown> {

@@ -64,4 +64,19 @@ describe('backup and export', () => {
     expect(csv).toContain("'+SUM");
     expect(csv).toContain("'@cmd");
   });
+
+  it('forces a fresh Dry Run and Live acknowledgement after restore', () => {
+    const state = structuredClone(DEFAULT_STATE);
+    state.settings.dryRun = false;
+    state.settings.liveModeAcknowledged = true;
+    state.onboarding.dryRun = true;
+    const restored = sanitizeRestoredState(state, 1000);
+    expect(restored.settings.dryRun).toBe(true);
+    expect(restored.settings.liveModeAcknowledged).toBe(false);
+    expect(restored.onboarding.dryRun).toBe(false);
+  });
+
+  it('rejects oversized imports before parsing', () => {
+    expect(() => parseBackup(' '.repeat(5_000_001))).toThrow(/too large/i);
+  });
 });

@@ -48,6 +48,7 @@ function providerContent(payload: unknown): string {
 
 /** OpenAI-compatible browser request, with no Bonsai server or hidden proxy. */
 export async function scoreWithByok({ accounts, settings, fetcher = fetch, onProgress, signal }: ScoreOptions): Promise<AIVerdict[]> {
+  providerPermissionOrigin(settings);
   const all: AIVerdict[] = [];
   onProgress?.(0, accounts.length);
   for (let start = 0; start < accounts.length; start += 40) {

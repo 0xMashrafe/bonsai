@@ -25,6 +25,12 @@ describe('BYOK auto-scoring', () => {
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { message: 'Invalid API key' } }), { status: 401 }));
     await expect(scoreWithByok({ accounts: [Account], settings: AccountSettings(), fetcher, signal: new AbortController().signal })).rejects.toThrow('Invalid API key');
   });
+
+  it('rejects unapproved provider origins before any network request', async () => {
+    const fetcher = vi.fn();
+    await expect(scoreWithByok({ accounts: [Account], settings: { ...AccountSettings(), endpoint: 'http://169.254.169.254/latest' }, fetcher })).rejects.toThrow(/allowed provider endpoint/i);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 });
 
 function AccountSettings() {

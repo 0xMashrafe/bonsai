@@ -23,6 +23,15 @@ export function isFollowingUrl(rawUrl: string): boolean {
   } catch { return false; }
 }
 
+export function isProfileUrl(rawUrl: string | undefined, handle: string): boolean {
+  if (!rawUrl) return false;
+  try {
+    const url = new URL(rawUrl);
+    const path = url.pathname.replace(/\/$/, '').toLowerCase();
+    return url.protocol === 'https:' && url.hostname === 'x.com' && path === `/${handle.toLowerCase()}`;
+  } catch { return false; }
+}
+
 function displayNameFor(link: HTMLAnchorElement, handle: string): string {
   const labelled = [...link.querySelectorAll<HTMLElement>('div, span')]
     .map(element => element.textContent?.trim() ?? '')

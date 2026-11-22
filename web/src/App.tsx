@@ -44,8 +44,7 @@ function useLandingMotion(root: React.RefObject<HTMLDivElement | null>) {
     const context = gsap.context(() => {
       gsap.timeline({ defaults: { ease: 'power3.out' } })
         .from('[data-hero-copy]', { opacity: 0, y: 16, duration: .75 })
-        .from('[data-demo]', { opacity: 0, x: 22, rotate: .3, duration: .9 }, '<.08')
-        .from('[data-hero-proof]', { opacity: 0, duration: .5 }, '<.35');
+        .from('[data-demo]', { opacity: 0, x: 22, rotate: .3, duration: .9 }, '<.08');
     }, root);
     let lenis: Lenis | null = null;
     const smooth = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
@@ -80,7 +79,7 @@ function PermissionInspector() {
     return () => { active = false; };
   }, []);
   const permissions = manifest?.permissions ?? [];
-  return <div className="permission-inspector" data-hero-proof>
+  return <div className="permission-inspector">
     <div className="inspector-heading"><div><FileJson size={17} /><span>manifest.json</span><i>Generated from production build</i></div><span className="zero-badge"><ShieldCheck size={13} />0 external servers</span></div>
     <div className="manifest-code"><pre>{JSON.stringify({ permissions: manifest?.permissions ?? ['…'], host_permissions: manifest?.host_permissions ?? ['…'] }, null, 2)}</pre></div>
     <div className="permission-list">{permissions.map(permission => {

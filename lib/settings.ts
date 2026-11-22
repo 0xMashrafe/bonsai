@@ -3,6 +3,16 @@ import type { AppState, Settings } from './types';
 const EXECUTION_FIELDS = ['dryRun', 'preset', 'hourlyCap', 'dailyTarget', 'activeStart', 'activeEnd'] as const;
 const validTime = (value: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 
+export function assertAutopilotStartAllowed(state: AppState): void {
+  if (!state.autopilot.queue.length) throw new Error('Queue at least one approved cut first.');
+  if (state.autopilot.lockedUntil && Date.now() < state.autopilot.lockedUntil) {
+    throw new Error('Safety lockout is still active. Review the alert before overriding it.');
+  }
+  if (!state.settings.dryRun && (!state.onboarding.dryRun || !state.settings.liveModeAcknowledged)) {
+    throw new Error('Complete a Dry Run and acknowledge Live Mode before starting real unfollows.');
+  }
+}
+
 export function updateSettingsSafely(current: AppState, settings: Settings): AppState {
   if (!settings.dryRun && (!settings.liveModeAcknowledged || !current.onboarding.dryRun)) {
     throw new Error('Complete one Dry Run and acknowledge Live Mode before enabling real unfollows.');

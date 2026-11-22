@@ -33,7 +33,7 @@ const followingHtml = `<!doctype html><html><head><title>Following fixture</titl
       window.__fixtureReady = true;
     }, 100));
   </script></body></html>`;
-const profileHtml = `<!doctype html><html><head><title>Profile fixture</title></head><body><script>window.__clickCount = 0; document.addEventListener('click', () => window.__clickCount++);</script><main><button data-testid="123-unfollow">Following</button><button data-testid="confirmationSheetConfirm">Unfollow</button><button data-testid="123-follow" hidden>Follow</button></main></body></html>`;
+const profileHtml = (handle) => `<!doctype html><html><head><title>Profile fixture</title></head><body><script>window.__clickCount = 0; document.addEventListener('click', () => window.__clickCount++);</script><main><div data-testid="primaryColumn"><button data-testid="123-unfollow" aria-label="Following @${handle}">Following</button><button data-testid="confirmationSheetConfirm">Unfollow</button><button data-testid="123-follow" hidden aria-label="Follow @${handle}">Follow</button></div></main></body></html>`;
 
 const server = https.createServer({ key: await readFile('.qa/tls/key.pem'), cert: await readFile('.qa/tls/cert.pem') }, (request, response) => {
   const url = new URL(request.url ?? '/', 'https://x.com');
@@ -45,7 +45,7 @@ const server = https.createServer({ key: await readFile('.qa/tls/key.pem'), cert
     return;
   }
   response.writeHead(200, { 'Content-Type': 'text/html' });
-  response.end(url.pathname === '/demo/following' ? followingHtml : profileHtml);
+  response.end(url.pathname === '/demo/following' ? followingHtml : profileHtml(url.pathname.slice(1)));
 });
 await new Promise(resolveListen => server.listen(4443, '127.0.0.1', resolveListen));
 
@@ -87,7 +87,10 @@ try {
     const result = await panel.evaluate(async item => chrome.runtime.sendMessage(item), message);
     expect(result.ok, JSON.stringify(result)).toBe(true);
   }
-  await expect.poll(async () => (await readState())?.history?.length ?? 0, { timeout: 30_000 }).toBe(1);
+  await expect.poll(async () => (await readState())?.history?.length ?? 0, { timeout: 30_000 }).toBe(1).catch(async error => {
+    console.log('Autopilot failure state:', JSON.stringify(await readState(), null, 2));
+    throw error;
+  });
   const firstTabId = (await readState()).autopilot.managedTabId;
   expect(firstTabId, 'Managed tab must survive the completed action for reuse').not.toBeNull();
   const secondStart = await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'autopilot:start' }));

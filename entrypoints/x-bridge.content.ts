@@ -62,7 +62,7 @@ export default defineContentScript({
       if (message.type === 'autopilot:execute') {
         void (async () => {
           await wait(random(3000, 7000));
-          return executeProfileAction({ dryRun: message.dryRun, wait, random: Math.random });
+          return executeProfileAction({ handle: message.handle, dryRun: message.dryRun, wait, random: Math.random });
         })().then(sendResponse).catch(error => sendResponse({ status: 'skipped', detail: error instanceof Error ? error.message : 'X action bridge failed safely.' }));
         return true;
       }

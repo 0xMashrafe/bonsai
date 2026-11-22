@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { updateSettingsSafely } from '../lib/settings';
+import { assertAutopilotStartAllowed, updateSettingsSafely } from '../lib/settings';
 import { DEFAULT_STATE } from './fixtures';
 
 describe('settings safety transitions', () => {
@@ -24,5 +24,16 @@ describe('settings safety transitions', () => {
     expect(aiOnly.autopilot.status).toBe('running');
     expect(aiOnly.autopilot.nextActionAt).toBe(123456);
     expect(() => updateSettingsSafely(current, { ...current.settings, dryRun: false, liveModeAcknowledged: true })).toThrow(/Dry Run/i);
+  });
+
+  it('requires Live acknowledgement again before starting, even with dry-run history', () => {
+    const current = structuredClone(DEFAULT_STATE);
+    current.onboarding.dryRun = true;
+    current.autopilot.queue = ['builder'];
+    current.settings.dryRun = false;
+    current.settings.liveModeAcknowledged = false;
+    expect(() => assertAutopilotStartAllowed(current)).toThrow(/Live Mode|acknowledge/i);
+    current.settings.liveModeAcknowledged = true;
+    expect(() => assertAutopilotStartAllowed(current)).not.toThrow();
   });
 });

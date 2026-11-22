@@ -86,7 +86,7 @@ There is **zero analytics, zero telemetry, zero Bonsai backend, and zero hardcod
 
 ## Safety and X Terms
 
-Dry Run is the default. Mutuals and whitelisted accounts are protected before every queued action. Bonsai uses hourly/daily budgets, active hours, randomized waits, post-click checks, and an automatic 24-hour circuit breaker. Restored backups and execution-setting changes pause the queue. These measures reduce avoidable risk; they do not make automation officially supported by X or guarantee that an account avoids restrictions.
+Dry Run is the default. Mutuals and whitelisted accounts are protected before every queued action. Bonsai uses hourly/daily budgets, active hours, randomized waits, post-click checks, and an automatic 24-hour circuit breaker. Restored backups and execution-setting changes pause the queue; restore also forces a fresh Dry Run and Live acknowledgement. These measures reduce avoidable risk; they do not make automation officially supported by X or guarantee that an account avoids restrictions.
 
 Automating unfollows may conflict with X’s current rules or trigger rate limits. Review X’s Terms and automation rules yourself. You are responsible for every Live Mode action.
 

@@ -18,6 +18,7 @@ export function ScanView({ state, setTab, busy, embedded, onFollowing, onScan, o
 
   return <div className="view scan-view">
     <div className="view-heading"><div><Heading>Scan your following</Heading><p>See who adds value. Protect who matters.</p></div><Badge tone="keep"><LockKeyhole size={11} />Read only</Badge></div>
+    {scan.error && <div className="inline-alert danger" role="alert">Scan stopped: {scan.error}</div>}
 
     <section className="scan-hero panel-card">
       <div className="feed-ring" style={{ background: total ? `conic-gradient(var(--moss) 0 ${keepEnd}%, var(--rose) ${keepEnd}% ${cutEnd}%, var(--amber) ${cutEnd}% 100%)` : 'var(--line-strong)' }} aria-label={`${total} profiles mapped: ${kept} protected, ${cuts} approved cuts, ${unsure} needs review`}>

@@ -41,6 +41,8 @@ export function sanitizeRestoredState(input: AppState, now = Date.now()): AppSta
   const locked = typeof state.autopilot.lockedUntil === 'number' && state.autopilot.lockedUntil > now;
   return {
     ...state,
+    settings: { ...state.settings, dryRun: true, liveModeAcknowledged: false },
+    onboarding: { ...state.onboarding, dryRun: false },
     autopilot: {
       ...state.autopilot,
       status: locked ? 'locked' : queue.length ? 'paused' : 'idle',
@@ -57,6 +59,7 @@ export function sanitizeRestoredState(input: AppState, now = Date.now()): AppSta
 }
 
 export function parseBackup(text: string): BonsaiBackup {
+  if (text.length > 5_000_000) throw new Error('Backup is too large. Choose a Bonsai JSON backup under 5 MB.');
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { throw new Error('Backup must contain valid JSON.'); }
   if (!parsed || typeof parsed !== 'object') throw new Error('This is not a Bonsai backup.');

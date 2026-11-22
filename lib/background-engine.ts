@@ -9,13 +9,13 @@ export function randomDailyTarget(preset: SafetyPreset, random: () => number): n
   return 38;
 }
 
-function historyFor(account: Account, result: ProfileActionResult, now: number): HistoryEntry {
+function historyFor(account: Account, result: ProfileActionResult, now: number, dryRun: boolean): HistoryEntry {
   const action = result.status === 'dry-run' ? 'dry-run' : result.status === 'unfollowed' ? 'unfollowed' : 'skipped';
   return {
     id: `${account.handle}-${now}-${result.status}`, handle: account.handle,
     displayName: account.displayName, avatarUrl: account.avatarUrl, bio: account.bio,
     followersCount: account.followersCount, aiReason: account.aiReason,
-    action, timestamp: now, dryRun: result.status === 'dry-run', detail: result.detail,
+    action, timestamp: now, dryRun, detail: result.detail,
   };
 }
 
@@ -31,7 +31,7 @@ export function applyActionResult(state: AppState, account: Account, result: Pro
       : randomDailyTarget(next.settings.preset, random);
   }
   next.autopilot.queue = next.autopilot.queue.filter(handle => handle !== account.handle);
-  next.history.unshift(historyFor(account, result, now));
+  next.history.unshift(historyFor(account, result, now, state.settings.dryRun));
   next.history = next.history.slice(0, 2000);
   next.activity.unshift({ id: `activity-${now}-${account.handle}`, timestamp: now, message: `@${account.handle} · ${result.detail}`, tone: result.status === 'unfollowed' || result.status === 'dry-run' ? 'success' : result.status === 'skipped' ? 'neutral' : 'warning' });
   next.activity = next.activity.slice(0, 120);

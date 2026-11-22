@@ -2,6 +2,9 @@ import { defineBackground } from '#imports';
 import { applyActionResult, randomDailyTarget } from '../lib/background-engine';
 import { queueExecutionAllowed } from '../lib/autopilot';
 import { localDayKey } from '../lib/scheduler';
+import { createSerialExecutor } from '../lib/serial';
+import { updateSettingsSafely } from '../lib/settings';
+import { stopScan } from '../lib/scan';
 import { parseBackup } from '../lib/backup';
 import type { ExtensionMessage, ExtensionResponse } from '../lib/messages';
 import { isFollowingUrl } from '../lib/page-utils';
@@ -53,8 +56,11 @@ async function handle(message: ExtensionMessage, sender: chrome.runtime.MessageS
         return state;
       }
       case 'scan:stop': {
-        const state = await updateState(current => ({ ...current, scan: { ...current.scan, status: 'idle', tabId: null } }));
-        if (state.scan.tabId) await chrome.tabs.sendMessage(state.scan.tabId, { type: 'scan:stop' }).catch(() => undefined);
+        const state = await stopScan({
+          read: readState,
+          update: updater => updateState(updater),
+          sendStop: async tabId => { await chrome.tabs.sendMessage(tabId, { type: 'scan:stop' }); },
+        });
         return state;
       }
       case 'scan:complete': return updateState(current => ({
@@ -89,16 +95,7 @@ async function handle(message: ExtensionMessage, sender: chrome.runtime.MessageS
         }), onboarding: { ...current.onboarding, curated: current.onboarding.curated || message.verdicts.length > 0 } }));
       }
       case 'onboarding:dismiss': return updateState(current => ({ ...current, onboarding: { ...current.onboarding, dismissed: true } }));
-      case 'settings:update': {
-        const current = await readState();
-        if (!message.settings.dryRun && (!message.settings.liveModeAcknowledged || !current.onboarding.dryRun)) {
-          throw new Error('Complete one Dry Run and acknowledge Live Mode before enabling real unfollows.');
-        }
-        return updateState(state => ({
-          ...state, settings: message.settings,
-          autopilot: { ...state.autopilot, dailyTarget: message.settings.preset === 'custom' ? message.settings.dailyTarget : state.autopilot.dailyTarget },
-        }));
-      }
+      case 'settings:update': return updateState(state => updateSettingsSafely(state, message.settings));
       case 'autopilot:queue': return updateState(current => queueApprovedCuts(current));
       case 'autopilot:start': {
         const current = await readState();
@@ -163,6 +160,7 @@ async function runNextAction() {
       return;
     }
     const tab = await getManagedTab(account, state);
+    state = { ...state, autopilot: { ...state.autopilot, managedTabId: tab.id } };
     await waitForReady(tab.id);
     const result = await chrome.tabs.sendMessage(tab.id, { type: 'autopilot:execute', dryRun: state.settings.dryRun } satisfies ExtensionMessage) as ProfileActionResult;
     const next = applyActionResult(state, account, result ?? { status: 'skipped', detail: 'No response from the X action bridge.' }, Date.now(), Math.random);
@@ -191,15 +189,16 @@ async function getManagedTab(account: Account, state: AppState) {
 }
 
 export default defineBackground(() => {
+  const execute = createSerialExecutor();
   void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);
   chrome.runtime.onInstalled.addListener(() => {
     void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);
     void ensureAlarm();
   });
   chrome.runtime.onStartup.addListener(() => void ensureAlarm());
-  chrome.alarms.onAlarm.addListener(alarm => { if (alarm.name === ALARM) void runNextAction(); });
+  chrome.alarms.onAlarm.addListener(alarm => { if (alarm.name === ALARM) void execute(runNextAction); });
   chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
-    void handle(message, sender).then(sendResponse);
+    void execute(() => handle(message, sender)).then(sendResponse);
     return true;
   });
 });

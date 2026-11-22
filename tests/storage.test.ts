@@ -39,4 +39,21 @@ describe('account and queue invariants', () => {
     expect(queued.autopilot.queue).toEqual(['user0']);
     expect(queued.autopilot.status).toBe('paused');
   });
+
+  it('keeps enriched GraphQL identity and counts when a weaker DOM row arrives', () => {
+    const enriched = mergeAccounts([existing], [incoming], 99);
+    const domOnly = { ...incoming, displayName: '@builder', bio: '', followersCount: 0, followingCount: 0, statusesCount: 0, source: 'dom' as const };
+    const [merged] = mergeAccounts(enriched, [domOnly], 120);
+    expect(merged).toMatchObject({ displayName: 'Builder', bio: 'Newly enriched bio', followersCount: 320, statusesCount: 12 });
+    expect(merged!.sources).toEqual(['dom', 'graphql']);
+  });
+
+  it('accepts a real GraphQL zero count and sanitizes malformed capture fields', () => {
+    const [zero] = mergeAccounts([{ ...existing, followersCount: 120 }], [{ ...incoming, followersCount: 0 }], 100);
+    expect(zero!.followersCount).toBe(0);
+    const malformed = { ...incoming, displayName: { unexpected: true }, bio: ['not text'], followersCount: -20 } as unknown as CapturedAccount;
+    const [safe] = mergeAccounts([], [malformed], 100);
+    expect(safe).toMatchObject({ displayName: '@builder', bio: '', followersCount: 0 });
+    expect(mergeAccounts([], [{ ...incoming, handle: 'bad handle!' }], 100)).toEqual([]);
+  });
 });

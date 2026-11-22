@@ -60,3 +60,39 @@ Use direct verbs and concrete consequences: “Copy prompt + 50 profiles”, “
 ## Review choices
 
 The initial all-emerald concept was revised to moss + clay so Bonsai has its own botanical warmth rather than another acid-green developer tool. Identical rounded cards were reserved for repeated account rows only; scan, autopilot, and settings each get task-specific structure.
+
+## Launch-site concept exploration
+
+| Concept | Anchor and signature | Originality / fit / feasibility / portability | Decision |
+| --- | --- | --- | --- |
+| **A working potting bench** | Bonsai means deliberate pruning; the real side panel sits in a browser pot beside calm gardening copy. Visitors prune the sample garden themselves. | 4 / 5 / 5 / 1 | **Chosen.** The product itself is the signature, and the same idea carries through scan, permissions, history, and footer. |
+| A protocol notebook | Local-first operation becomes a field notebook of response captures, limits, and ledger entries; annotations resolve as each check passes. | 3 / 4 / 4 / 2 | Useful for the permissions section, but too close to developer-tool documentation for the hero. |
+| A branch diff | Every account becomes a branch; choosing Keep or Cut visibly reroutes a living tree across the page. | 4 / 4 / 3 / 1 | Visually strong, but it risks turning consequential choices into decoration and would compete with the real studio. |
+
+### Chosen concept card
+
+- **Idea:** A quiet potting bench where visitors can prune a real sample following graph before downloading.
+- **Metaphor:** Gardening as deliberate maintenance, not hacking or growth-at-any-cost.
+- **Signature:** The functional side panel in the hero, using the same code and domain transitions as the extension.
+- **Emotion:** Relief and control within three seconds, followed by trust from inspectable evidence.
+- **Motion verb:** Settle into place; primary arrows travel in their direction and nav underlines draw. No scroll-jacking or decorative loop.
+- **Screenshot:** A large, restrained “A better feed is grown, not scrolled.” beside the working Bonsai browser panel.
+- **Idle decision:** The launch page intentionally stays still at rest. The working demo and immediate feedback carry its life; a decorative floating plant would add motion without meaning.
+
+### Composition plan
+
+```text
+Header: wordmark             How it works / Permissions / Install / Download
+Hero: 5 columns of copy      7 columns containing the working browser-side-panel
+Proof: one rule with factual zero-backend / MV3 / 24h values
+Workflow: asymmetric three-step narrative, not three interchangeable cards
+Permissions: left statement  right generated-manifest inspector
+Install: large numbered steps with a real local ZIP fallback
+FAQ + footer: two-column reading flow, then one final pruning statement
+```
+
+Desktop alignment hangs from columns 1, 5, and 12. At 390px the hero becomes copy then a full-width working demo; proof values wrap into two columns, permission code becomes horizontally scrollable, and primary actions become 44px targets. Section rhythm alternates compact evidence with airy task explanations.
+
+### Genericness test
+
+A generic AI tool would get neon gradients, floating 3D leaves, fake repository stars, three feature cards, and a fake screenshot. All were rejected. The hero renders the actual product, the manifest inspector reads the built artifact, sample activity is labelled, the local download exists only after packaging, and no live repository or adoption metric is claimed.

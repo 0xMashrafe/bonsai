@@ -26,25 +26,46 @@ export function buildDemoState(): AppState {
   };
 }
 
+function sanitizeCaptured(input: CapturedAccount): CapturedAccount | null {
+  if (!input || typeof input !== 'object') return null;
+  const handle = typeof input.handle === 'string' ? input.handle.trim().replace(/^@/, '').toLowerCase() : '';
+  if (!/^[a-z0-9_]{1,15}$/.test(handle)) return null;
+  const source = input.source === 'graphql' || input.source === 'dom' ? input.source : null;
+  if (!source) return null;
+  const string = (value: unknown, fallback = '', limit = 2000) => typeof value === 'string' ? value.slice(0, limit) : fallback;
+  const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+  return {
+    handle,
+    displayName: string(input.displayName, `@${handle}`, 200) || `@${handle}`,
+    bio: string(input.bio),
+    avatarUrl: string(input.avatarUrl, '', 2048),
+    followersCount: number(input.followersCount), followingCount: number(input.followingCount), statusesCount: number(input.statusesCount),
+    createdAt: string(input.createdAt, '', 120), isBlueVerified: input.isBlueVerified === true, followsYou: input.followsYou === true,
+    source, restId: typeof input.restId === 'string' ? input.restId.slice(0, 80) : undefined,
+  };
+}
+
 export function mergeAccounts(existing: Account[], incoming: CapturedAccount[], now = Date.now()): Account[] {
   const merged = new Map(existing.map(account => [account.handle.toLowerCase(), account]));
-  for (const captured of incoming) {
-    const handle = captured.handle.trim().replace(/^@/, '').toLowerCase();
-    if (!/^[a-z0-9_]{1,15}$/.test(handle)) continue;
+  for (const raw of incoming) {
+    const captured = sanitizeCaptured(raw);
+    if (!captured) continue;
+    const { handle } = captured;
     const previous = merged.get(handle);
     if (!previous) {
       merged.set(handle, { ...captured, handle, id: captured.restId || handle, sources: [captured.source], capturedAt: now, lastSeenAt: now, verdict: 'unscored', whitelisted: false });
       continue;
     }
+    const preferIncoming = captured.source === 'graphql' || !previous.sources.includes('graphql');
     merged.set(handle, {
       ...previous,
-      displayName: captured.displayName || previous.displayName,
-      bio: captured.bio || previous.bio,
-      avatarUrl: captured.avatarUrl || previous.avatarUrl,
-      followersCount: captured.followersCount || previous.followersCount,
-      followingCount: captured.followingCount || previous.followingCount,
-      statusesCount: captured.statusesCount || previous.statusesCount,
-      createdAt: captured.createdAt || previous.createdAt,
+      displayName: preferIncoming ? captured.displayName : previous.displayName,
+      bio: preferIncoming ? captured.bio : previous.bio,
+      avatarUrl: preferIncoming ? captured.avatarUrl || previous.avatarUrl : previous.avatarUrl || captured.avatarUrl,
+      followersCount: preferIncoming ? captured.followersCount : previous.followersCount,
+      followingCount: preferIncoming ? captured.followingCount : previous.followingCount,
+      statusesCount: preferIncoming ? captured.statusesCount : previous.statusesCount,
+      createdAt: preferIncoming ? captured.createdAt || previous.createdAt : previous.createdAt,
       isBlueVerified: previous.isBlueVerified || captured.isBlueVerified,
       followsYou: captured.followsYou || previous.followsYou,
       sources: [...new Set([...previous.sources, captured.source])],
@@ -63,7 +84,7 @@ export function queueApprovedCuts(state: AppState): AppState {
   };
 }
 
-function hydrate(value: Partial<AppState> | undefined): AppState {
+export function hydrateState(value: Partial<AppState> | undefined): AppState {
   return {
     ...structuredClone(DEFAULT_STATE), ...(value ?? {}),
     settings: { ...DEFAULT_STATE.settings, ...(value?.settings ?? {}), ai: { ...DEFAULT_STATE.settings.ai, ...(value?.settings?.ai ?? {}) } },
@@ -79,7 +100,7 @@ function hydrate(value: Partial<AppState> | undefined): AppState {
 export async function readState(): Promise<AppState> {
   if (!globalThis.chrome?.storage?.local) throw new Error('Bonsai local storage is only available inside the extension.');
   const result = await chrome.storage.local.get(STORAGE_KEY);
-  return hydrate(result[STORAGE_KEY] as Partial<AppState> | undefined);
+  return hydrateState(result[STORAGE_KEY] as Partial<AppState> | undefined);
 }
 
 export async function writeState(state: AppState): Promise<void> {
@@ -99,7 +120,7 @@ export function onStateChanged(callback: (state: AppState) => void): () => void 
   if (!globalThis.chrome?.storage?.onChanged) return () => undefined;
   const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
     if (area !== 'local' || !changes[STORAGE_KEY]?.newValue) return;
-    callback(hydrate(changes[STORAGE_KEY].newValue));
+    callback(hydrateState(changes[STORAGE_KEY].newValue));
   };
   chrome.storage.onChanged.addListener(listener);
   return () => chrome.storage.onChanged.removeListener(listener);

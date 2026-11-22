@@ -116,4 +116,5 @@ try {
   if (context) await context.close();
   await new Promise(resolveClose => server.close(resolveClose));
   await rm(profile, { recursive: true, force: true });
+  await rm('.qa/tls', { recursive: true, force: true });
 }

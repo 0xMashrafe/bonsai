@@ -2,7 +2,7 @@
 
 ## Intent and goals
 
-Build Bonsai, a production-quality open-source Chrome/Brave MV3 extension for local-first X following-list curation. It passively observes X's own Following/UserByScreenName responses, falls back to visible DOM cells, assists human triage with free copy/paste AI or optional BYOK, and executes only approved cuts with conservative pacing, durable state, verification, and an auditable safety halt. A companion static site demonstrates the actual studio and offers the locally built ZIP without requiring Git or npm.
+Build Bonsai, a production-quality source-available Chrome/Brave MV3 extension for local-first X following-list curation. It passively observes X's own Following/UserByScreenName responses, falls back to visible DOM cells, assists human triage with free copy/paste AI or optional BYOK, and executes only approved cuts with conservative pacing, durable state, verification, and an auditable safety halt. A companion static site demonstrates the actual studio and offers the locally built ZIP without requiring Git or npm.
 
 ## Constraints
 

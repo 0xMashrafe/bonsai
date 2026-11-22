@@ -121,11 +121,11 @@ export default function LandingPage() {
 
     <main id="main" tabIndex={-1}>
       <section className="hero-section">
-        <div className="hero-copy" data-hero-copy><div className="hero-note"><span className="live-mark" />Open source. Local by design.<span className="version-chip">MIT</span></div>
+        <div className="hero-copy" data-hero-copy><div className="hero-note"><span className="live-mark" />Source available. Local by design.<span className="version-chip">FSL</span></div>
           <h1>A better feed is grown, not scrolled.</h1>
           <p className="hero-description">Bonsai helps you understand who you follow on X, decide with any AI, and prune the rest at a thoughtful pace. No subscription. No Bonsai server. No blind clicking.</p>
           <div className="hero-actions"><DownloadLink release={release} /><a className="site-button secondary" href="#demo"><span>Try the working demo</span><MousePointer2 size={16} /></a></div>
-          <div className="hero-facts"><span><FlaskConical size={14} />Dry Run by default</span><span><KeyRound size={14} />No Bonsai account</span><span><Code2 size={14} />Open-source MIT</span></div>
+          <div className="hero-facts"><span><FlaskConical size={14} />Dry Run by default</span><span><KeyRound size={14} />No Bonsai account</span><span><Code2 size={14} />FSL-1.1-MIT</span></div>
           <p className="release-note">{release.version}<span>Chrome and Brave, Manifest V3</span></p>
         </div>
         <figure className="hero-demo" id="demo" data-demo>
@@ -170,7 +170,7 @@ export default function LandingPage() {
 
       <section className="final-section"><BonsaiMark size={45} /><h2>Keep the people.<br />Lose the noise.</h2><p>Your feed can be a garden you tend, not a feed you endure.</p><DownloadLink release={release} /></section>
     </main>
-    <footer className="site-footer"><a href="/" aria-label="Bonsai home"><Wordmark /></a><span>Prune with intention.</span><div><a href="/studio">Demo</a><a href="#permissions">Manifest</a><a href="#install">Install</a><span>MIT · 2026</span></div></footer>
+    <footer className="site-footer"><a href="/" aria-label="Bonsai home"><Wordmark /></a><span>Prune with intention.</span><div><a href="/studio">Demo</a><a href="#permissions">Manifest</a><a href="#install">Install</a><span>FSL · 2026</span></div></footer>
   </div>;
 }
 

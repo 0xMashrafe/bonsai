@@ -4,7 +4,7 @@
   "description": "A local-first studio for curating your X following graph.",
   "private": true,
   "type": "module",
-  "license": "MIT",
+  "license": "FSL-1.1-MIT",
   "scripts": {
     "dev": "wxt",
     "build": "wxt build",

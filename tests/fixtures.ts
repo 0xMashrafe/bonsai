@@ -1,0 +1,22 @@
+import type { Account as AccountType, AppState } from '../lib/types';
+
+export const Account: AccountType = {
+  id: 'builder', handle: 'builder', displayName: 'Builder', bio: 'Shipping small tools.',
+  avatarUrl: '', followersCount: 420, followingCount: 130, statusesCount: 982,
+  createdAt: '2021-01-01', isBlueVerified: false, followsYou: false,
+  sources: ['graphql'], capturedAt: 1, lastSeenAt: 1, verdict: 'cut',
+  aiReason: 'Not aligned with current feed taste', whitelisted: false,
+};
+
+export const DEFAULT_STATE: AppState = {
+  version: 1, revision: 0, accounts: [],
+  settings: {
+    dryRun: true, liveModeAcknowledged: false, preset: 'balanced', hourlyCap: 9,
+    dailyTarget: 38, activeStart: '09:00', activeEnd: '23:00',
+    ai: { provider: 'openrouter', endpoint: 'https://openrouter.ai/api/v1', model: '', apiKey: '', preset: 'ai-research', customRules: '' },
+  },
+  autopilot: { status: 'idle', queue: [], totalQueued: 0, nextActionAt: null, actionTimestamps: [], actionsToday: 0, dailyDate: '', dailyTarget: 38, consecutiveFailures: 0, lockedUntil: null, lockReason: null, managedTabId: null },
+  scan: { status: 'idle', tabId: null, lastRunAt: null, enrichmentActive: false, staleScrolls: 0, error: null },
+  history: [], activity: [],
+  onboarding: { dismissed: false, visitedFollowing: false, scanned: false, curated: false, dryRun: false },
+};

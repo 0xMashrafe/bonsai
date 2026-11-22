@@ -1,0 +1,140 @@
+export type DataSource = 'graphql' | 'dom';
+export type Verdict = 'unscored' | 'keep' | 'cut' | 'unsure';
+export type TastePreset = 'ai-research' | 'builders' | 'custom';
+export type SafetyPreset = 'ultra-safe' | 'balanced' | 'custom';
+export type AIProvider = 'openrouter' | 'openai' | 'gemini' | 'ollama';
+
+export interface CapturedAccount {
+  handle: string;
+  displayName: string;
+  bio: string;
+  avatarUrl: string;
+  followersCount: number;
+  followingCount: number;
+  statusesCount: number;
+  createdAt: string;
+  isBlueVerified: boolean;
+  followsYou: boolean;
+  source: DataSource;
+  restId?: string;
+}
+
+export interface Account extends Omit<CapturedAccount, 'source'> {
+  id: string;
+  handle: string;
+  sources: DataSource[];
+  capturedAt: number;
+  lastSeenAt: number;
+  verdict: Verdict;
+  aiReason?: string;
+  whitelisted: boolean;
+}
+
+export interface AIVerdict {
+  handle: string;
+  verdict: Exclude<Verdict, 'unscored'>;
+  reason: string;
+}
+
+export interface VerdictImport {
+  verdicts: AIVerdict[];
+  errors: string[];
+  unknownHandles: string[];
+  duplicates: number;
+}
+
+export interface AISettings {
+  provider: AIProvider;
+  endpoint: string;
+  model: string;
+  apiKey: string;
+  preset: TastePreset;
+  customRules: string;
+}
+
+export interface Settings {
+  dryRun: boolean;
+  liveModeAcknowledged: boolean;
+  preset: SafetyPreset;
+  hourlyCap: number;
+  dailyTarget: number;
+  activeStart: string;
+  activeEnd: string;
+  ai: AISettings;
+}
+
+export interface ActivityEntry {
+  id: string;
+  timestamp: number;
+  message: string;
+  tone: 'neutral' | 'success' | 'warning' | 'danger';
+}
+
+export type AutopilotStatus = 'idle' | 'running' | 'paused' | 'locked';
+
+export interface AutopilotState {
+  status: AutopilotStatus;
+  queue: string[];
+  totalQueued: number;
+  nextActionAt: number | null;
+  actionTimestamps: number[];
+  actionsToday: number;
+  dailyDate: string;
+  dailyTarget: number;
+  consecutiveFailures: number;
+  lockedUntil: number | null;
+  lockReason: string | null;
+  managedTabId: number | null;
+}
+
+export interface HistoryEntry {
+  id: string;
+  handle: string;
+  displayName: string;
+  avatarUrl: string;
+  bio: string;
+  followersCount: number;
+  aiReason?: string;
+  action: 'unfollowed' | 'dry-run' | 'skipped';
+  timestamp: number;
+  dryRun: boolean;
+  detail?: string;
+}
+
+export interface OnboardingState {
+  dismissed: boolean;
+  visitedFollowing: boolean;
+  scanned: boolean;
+  curated: boolean;
+  dryRun: boolean;
+}
+
+export interface ScanState {
+  status: 'idle' | 'scanning' | 'complete' | 'error';
+  tabId: number | null;
+  lastRunAt: number | null;
+  enrichmentActive: boolean;
+  staleScrolls: number;
+  error: string | null;
+}
+
+export interface AppState {
+  version: 1;
+  revision: number;
+  accounts: Account[];
+  settings: Settings;
+  autopilot: AutopilotState;
+  scan: ScanState;
+  history: HistoryEntry[];
+  activity: ActivityEntry[];
+  onboarding: OnboardingState;
+}
+
+export interface BonsaiBackup {
+  app: 'bonsai';
+  version: 1;
+  exportedAt: string;
+  state: AppState;
+}
+
+export type ExtensionTab = 'scan' | 'curate' | 'autopilot' | 'history';

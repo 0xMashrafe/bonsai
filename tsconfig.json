@@ -1,0 +1,17 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "types": ["vitest/globals", "@types/chrome"],
+    "noEmit": true
+  },
+  "include": [
+    "entrypoints/**/*",
+    "lib/**/*",
+    "components/**/*",
+    "web/src/**/*",
+    "tests/**/*",
+    "web/vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ]
+}

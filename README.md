@@ -2,7 +2,7 @@
 
 A local-first studio for curating your X following list. Passive profile capture, optional AI triage, and carefully paced unfollow workflows in a Chrome/Brave side panel.
 
-**Site:** [bonsai.vercel.app](https://bonsai.vercel.app) · **Extension:** [Latest release](https://github.com/0xMashrafe/bonsai/releases/latest)
+**Site:** [bonsai-x.vercel.app](https://bonsai-x.vercel.app) · **Extension:** [Latest release](https://github.com/0xMashrafe/bonsai/releases/latest)
 
 ## Install
 

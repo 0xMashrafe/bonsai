@@ -51,7 +51,7 @@ p, h1, h2, h3, h4 { margin: 0; }
 .loading-line { width: 120px; height: 1px; background: linear-gradient(90deg, transparent, var(--keep), transparent); animation: breathe 1.6s ease-in-out infinite; }
 
 .studio-top { position: relative; isolation: isolate; }
-.top-mist { position: absolute; inset: 0; z-index: 0; opacity: 0.5; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 54%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0%, #000 54%, transparent 100%); }
+.top-mist { position: absolute; inset: 0; z-index: 0; opacity: 0.28; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 18%, rgba(0, 0, 0, 0.5) 56%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0%, #000 18%, rgba(0, 0, 0, 0.5) 56%, transparent 100%); }
 .dither-field { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .studio-top > .studio-header, .studio-top > .studio-status, .studio-top > .tab-segments { position: relative; z-index: 1; }
 

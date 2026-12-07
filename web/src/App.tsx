@@ -1,7 +1,21 @@
 import { ArrowRight } from 'lucide-react';
 import { BonsaiMark } from './components/bonsai/marks';
+import { Landing } from './components/bonsai/Landing';
+import { DownloadPage } from './pages/DownloadPage';
+import { PrivacyPage } from './pages/PrivacyPage';
+import { TermsPage } from './pages/TermsPage';
+import { useSiteEffects } from './useSiteEffects';
 
-export { Landing as default } from './components/bonsai/Landing';
+export { Landing as default };
+
+export function Site({ path }: { path: string }) {
+  useSiteEffects();
+  if (path === '/download') return <DownloadPage />;
+  if (path === '/terms') return <TermsPage />;
+  if (path === '/privacy') return <PrivacyPage />;
+  if (path === '/') return <Landing />;
+  return <NotFound />;
+}
 
 export function NotFound() {
   return <main className="grid min-h-screen place-items-center bg-background px-5 text-center text-foreground">

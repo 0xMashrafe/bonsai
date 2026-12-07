@@ -1,0 +1,56 @@
+# Bonsai v2.0.0
+
+Canonical site: https://bonsai-x.vercel.app
+Download: https://bonsai-x.vercel.app/download
+Repository: https://github.com/0xMashrafe/bonsai
+License: FSL-1.1-MIT
+
+## What it is
+Bonsai is a local-first Chrome side panel for curating an X following list. It reads profiles X already loaded, lets the user sort with an AI they already use, and unfollows only accounts the user approves at a slow pace.
+
+## Core features
+- Review, Queue, and Done tabs.
+- Safe pace of about 40 accounts per day.
+- Extra Gentle pace of about 25 accounts per day.
+- Custom pace capped at 20 per hour and 100 per day.
+- Mutuals are locked automatically.
+- 24-hour automatic pause if X shows a slowdown.
+- Practice mode with no real unfollows.
+- Undo and a 14-day cleaning tracker.
+- Works with ChatGPT, Claude, Gemini, or an optional direct AI key.
+
+## Privacy guarantees
+- Profiles and decisions stay in Chrome local storage.
+- No Bonsai account, cloud sync, or background telemetry in the extension.
+- The extension sends no automatic download pings or crash reports.
+- Bug reports are opt-in only and previewed before sending.
+- The website records anonymous download counts without IP or user-agent data.
+- Website local storage is used only for the sound mute preference.
+
+## Safety limits
+- Slow, randomized activity with daytime-only hours.
+- Mutuals and manually locked accounts can never be trimmed.
+- A safety pause lasts 24 hours after X errors.
+- The extension makes no extra X GraphQL requests.
+
+## Install
+1. Download and unzip bonsai-chrome.zip.
+2. Open chrome://extensions and enable Developer mode.
+3. Choose Load unpacked and select the unzipped folder.
+
+## Pros
+- Local by default.
+- No password or AI subscription lock-in.
+- Reversible decisions and visible progress.
+- Works with the AI service the user already pays for.
+
+## Limitations
+- Desktop Chromium browsers only.
+- Manual unpacked install until a Chrome Web Store listing exists.
+- Intentionally slow, never instant bulk unfollowing.
+
+## Canonical pages
+- https://bonsai-x.vercel.app/
+- https://bonsai-x.vercel.app/download
+- https://bonsai-x.vercel.app/terms
+- https://bonsai-x.vercel.app/privacy

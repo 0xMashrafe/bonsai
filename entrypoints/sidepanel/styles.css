@@ -340,3 +340,16 @@ p, h1, h2, h3, h4 { margin: 0; }
 .cleaning-day.level-2 { background: #22c55e; }
 .cleaning-day.level-3 { background: #4ade80; }
 .cleaning-milestone { width: max-content; max-width: 100%; padding: 3px 8px; border: 1px solid rgba(74, 222, 128, 0.24); border-radius: 999px; background: var(--keep-soft); color: var(--keep); font-size: 10px; overflow-wrap: anywhere; }
+
+.report-preview { display: grid; gap: 6px; margin-bottom: 10px; }
+.report-preview-head { display: flex; align-items: center; gap: 5px; color: var(--attention); font-size: 10.5px; }
+.report-preview pre { max-height: 190px; overflow: auto; margin: 0; padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--well); color: var(--muted-strong); font-family: var(--mono); font-size: 9.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-note { min-height: 68px; resize: vertical; }
+.report-status { display: flex; align-items: flex-start; gap: 5px; margin-top: 8px; padding: 7px 8px; border-radius: 7px; font-size: 10.5px; line-height: 1.4; }
+.report-status.success { border: 1px solid rgba(74, 222, 128, 0.25); background: var(--keep-soft); color: var(--keep); }
+.report-status.warning { border: 1px solid rgba(251, 191, 36, 0.25); background: var(--attention-soft); color: #fde68a; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.report-actions .button { flex: 1; min-width: 120px; justify-content: center; text-decoration: none; }
+
+.loading-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.inline-alert .text-button { margin-left: auto; flex: none; color: var(--foreground); }

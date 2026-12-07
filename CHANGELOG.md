@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Added a download hub, terms, and privacy pages with static HTML and clearer install steps.
+- Added route-specific search and answer-engine metadata, `sitemap.xml`, `robots.txt`, and `llms.txt`.
+- Added same-tab studio navigation, tactile buttons, and a quiet scramble hover on navigation, footer, and version labels.
+- Added anonymous download counts and an optional, preview-first issue report. The extension still sends nothing in the background.
+
 ## v2.0.0
 
 A calmer, clearer Bonsai for everyone updating from v1.x.

@@ -185,4 +185,20 @@ describe('Bonsai studio', () => {
     const designedWidth = 14 * 12 + 13 * 4;
     expect(designedWidth).toBeLessThanOrEqual(360);
   });
+
+
+  it('shows the exact report preview and sends nothing before confirmation', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App demo />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Report an issue' }));
+    const preview = await screen.findByLabelText('Report preview');
+    expect(preview.textContent).toContain('2.0.0');
+    expect(preview.textContent).toMatch(/Chrome|Chromium/);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://bonsai-x.vercel.app/api/report');
+  });
 });

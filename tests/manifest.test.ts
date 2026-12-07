@@ -28,7 +28,7 @@ describe('production MV3 manifest', () => {
   it('requests only the four stated permissions and mandatory X origin', () => {
     expect([...manifest.permissions].sort()).toEqual(['alarms', 'sidePanel', 'storage', 'tabs']);
     expect(manifest.host_permissions).toEqual(['https://x.com/*']);
-    expect(manifest.optional_host_permissions).toEqual(expect.arrayContaining(['https://openrouter.ai/*', 'https://api.openai.com/*', 'https://generativelanguage.googleapis.com/*', 'http://localhost/*']));
+    expect(manifest.optional_host_permissions).toEqual(expect.arrayContaining(['https://openrouter.ai/*', 'https://api.openai.com/*', 'https://generativelanguage.googleapis.com/*', 'http://localhost/*', 'https://bonsai-x.vercel.app/*']));
     expect(manifest.permissions).not.toContain('scripting');
     expect(manifest.host_permissions).not.toContain('<all_urls>');
   });

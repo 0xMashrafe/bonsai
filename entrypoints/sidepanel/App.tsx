@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, ArrowUpRight, Check, Clipboard, Copy, Download, FileDown,
-  LoaderCircle, LockKeyhole, Play, CirclePause, ScanSearch, Search, Settings2, ShieldCheck,
+  AlertTriangle, LoaderCircle, LockKeyhole, Play, CirclePause, ScanSearch, Search, Settings2, ShieldCheck,
   Sparkles, Upload, X,
 } from 'lucide-react';
 import { getAccountSignals, needsYourEye, SIGNAL_LABELS, type AccountSignal } from '../../lib/account-signals';
@@ -11,6 +11,7 @@ import { copyText } from '../../lib/clipboard';
 import { extractAIVerdicts } from '../../lib/json-extractor';
 import { isFollowingUrl } from '../../lib/page-utils';
 import { paceEta } from '../../lib/pace';
+import { BONSAI_VERSION } from '../../lib/version';
 import { dayKey, getProgressSummary } from '../../lib/progress';
 import { loadSoundPreference, playActionClick, setSoundMuted } from '../../lib/sound';
 import type { AISettings, Account, AppState, ExtensionTab, SafetyPreset, TasteInterest } from '../../lib/types';
@@ -19,6 +20,7 @@ import { BonsaiMark, Wordmark } from './components/Brand';
 import { CleaningLog } from './components/CleaningLog';
 import { ProgressStrip } from './components/ProgressStrip';
 import { ProviderPanel } from './components/ProviderPanel';
+import { ReportIssue } from './components/ReportIssue';
 import { EmptyGlyph, IconButton, ProgressBar, SegButton, Segmented, Sheet, Switch } from './components/ui';
 import { createExtensionDataSource, createMemoryDataSource, type StudioDataSource } from './studio-source';
 
@@ -33,7 +35,6 @@ const PACE = {
 } as const;
 type Pace = keyof typeof PACE;
 const SIGNALS: AccountSignal[] = ['follow-for-follow', 'zero-posts', 'no-bio', 'default-avatar'];
-const APP_VERSION = '2.0.0';
 const millis = (seconds: number) => `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
 
 function download(contents: string, filename: string, type: string) {
@@ -65,6 +66,7 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   const [customDaily, setCustomDaily] = useState(40);
   const [searchOpen, setSearchOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
+  const [reportOpen, setReportOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -134,7 +136,10 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   }, [source, notify]);
 
   if (!state) {
-    return <div className="studio-shell studio-loading"><BonsaiMark size={44} /><span className="loading-line" /><p>{error || 'Growing a quieter space...'}</p>{error && <button className="button button-secondary" onClick={() => location.reload()}>Try again</button>}</div>;
+    return <>
+      <div className="studio-shell studio-loading"><BonsaiMark size={44} /><span className="loading-line" /><p>{error || 'Growing a quieter space...'}</p>{error && <div className="loading-actions"><button className="button button-secondary" onClick={() => location.reload()}>Try again</button><button className="button button-secondary" onClick={() => setReportOpen(true)}>Report an issue</button></div>}</div>
+      {reportOpen && <ReportIssue activity={[]} onClose={() => setReportOpen(false)} notify={notify} />}
+    </>;
   }
 
   const review = state.accounts.filter(account => account.status === 'to_review');
@@ -344,7 +349,7 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
     </Segmented>
 
     <div id={`${tab}-panel`} className={`studio-content ${queued.length || running ? 'has-dock' : ''}`} role="tabpanel">
-      {state.scan.error && <div className="inline-alert danger" role="alert">Scan stopped: {state.scan.error}</div>}
+      {state.scan.error && <div className="inline-alert danger" role="alert"><span>Scan stopped: {state.scan.error}</span><button type="button" className="text-button" onClick={() => setReportOpen(true)}>Report an issue</button></div>}
       {scanning && <div className="scan-progress"><span><LoaderCircle size={13} className="spin" />Looking through profiles already on this page. {state.scan.newCount} new, {state.scan.found} found.</span><ProgressBar value={Math.min(96, Math.max(6, state.scan.newCount * 2))} label="Scan progress" /></div>}
       {lockedOut && <div className="inline-alert danger" role="alert"><ShieldCheck size={14} /><span>{state.autopilot.lockReason || 'X slowed down, so Bonsai stopped.'} The safety pause lasts 24 hours.</span></div>}
 
@@ -500,13 +505,20 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
           <p className="settings-note">{state.history.length} recorded actions. Your provider key is left out of backups unless you choose otherwise.</p>
         </section>
 
+        <section className="settings-section">
+          <div className="settings-section-head"><AlertTriangle size={15} /><h4>Need help?</h4></div>
+          <p className="settings-note">You choose what to share. The exact text is shown before anything is sent.</p>
+          <button type="button" className="button button-secondary" onClick={() => { playActionClick(); setReportOpen(true); }}>Report an issue</button>
+        </section>
+
         <section className="settings-section license-section">
           <div className="settings-section-head"><LockKeyhole size={15} /><h4>Local by design</h4></div>
           <p className="settings-note">Profiles and decisions stay in this browser. There is no Bonsai server and no analytics.</p>
-          <p className="settings-note">Bonsai is free to use under <a href="https://github.com/0xMashrafe/bonsai/blob/main/LICENSE.md" target="_blank" rel="noreferrer">FSL-1.1-MIT</a>. Version {APP_VERSION}.</p>
+          <p className="settings-note">Bonsai is free to use under <a href="https://github.com/0xMashrafe/bonsai/blob/main/LICENSE.md" target="_blank" rel="noreferrer">FSL-1.1-MIT</a>. Version {BONSAI_VERSION}.</p>
         </section>
       </>}
     </Sheet>}
+    {reportOpen && <ReportIssue activity={state.activity} onClose={() => setReportOpen(false)} notify={notify} />}
   </div>;
 }
 

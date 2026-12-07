@@ -1,6 +1,6 @@
 {
   "name": "bonsai-feed-studio",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "A local-first Chrome side panel for curating your X following list.",
   "private": true,
   "type": "module",

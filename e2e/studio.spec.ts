@@ -106,7 +106,7 @@ test('download, terms, and privacy pages render their real static content', asyn
   await expect(page.getByRole('heading', { level: 1, name: /get Bonsai/i })).toBeVisible();
   await expect(page.getByText('install in three quiet steps')).toBeVisible();
   await expect(page.getByText(/questions people actually ask/i)).toBeVisible();
-  const download = page.getByRole('link', { name: /Download Bonsai v2.0.0/i });
+  const download = page.getByRole('link', { name: /Download Bonsai v2.1.0/i });
   await expect(download).toHaveAttribute('href', '/downloads/bonsai-chrome.zip');
   await page.goto('/terms');
   await expect(page.getByRole('heading', { level: 1, name: 'Terms of Use' })).toBeVisible();

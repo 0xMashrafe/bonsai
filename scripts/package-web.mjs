@@ -3,7 +3,13 @@ import { existsSync, mkdirSync, readdirSync, copyFileSync, readFileSync, statSyn
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const archives = existsSync(resolve('.output')) ? readdirSync(resolve('.output')).filter(file => file.endsWith('-chrome.zip') && !file.includes('sources')) : [];
+const archives = existsSync(resolve('.output'))
+  ? readdirSync(resolve('.output'))
+    .filter(file => file.endsWith('-chrome.zip') && !file.includes('sources'))
+    .map(file => ({ file, mtime: statSync(resolve('.output', file)).mtimeMs }))
+    .sort((a, b) => b.mtime - a.mtime)
+    .map(entry => entry.file)
+  : [];
 if (!archives.length) throw new Error('No WXT Chrome archive found. Run npm run zip first.');
 mkdirSync(resolve('web/public/downloads'), { recursive: true });
 copyFileSync(resolve('.output', archives[0]), resolve('web/public/downloads/bonsai-chrome.zip'));

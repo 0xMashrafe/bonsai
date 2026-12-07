@@ -5,7 +5,7 @@ export const LICENSE_URL = `${GITHUB_URL}/blob/main/LICENSE.md`;
 export const ISSUES_URL = `${GITHUB_URL}/issues`;
 export const DOWNLOAD_FILE = '/downloads/bonsai-chrome.zip';
 export const DOWNLOAD_API = '/api/download';
-export const VERSION = '2.0.0';
+export const VERSION = '2.1.0';
 
 export function isLocalPreview(): boolean {
   if (typeof location === 'undefined') return false;
@@ -92,8 +92,8 @@ export const ROUTE_META = {
     description: 'Bonsai is a free, local-first Chrome extension for cleaning up your X following list with the AI you already use. It trims slowly, protects mutuals, and keeps every decision on your device.',
   },
   '/download': {
-    title: 'Download Bonsai v2.0.0 for Chrome',
-    description: 'Download Bonsai v2.0.0, install it in Chrome, Brave, Edge, or Arc, and clean up your X following list at a calm, human pace.',
+    title: `Download Bonsai v${VERSION} for Chrome`,
+    description: `Download Bonsai v${VERSION}, install it in Chrome, Brave, Edge, or Arc, and clean up your X following list at a calm, human pace.`,
   },
   '/terms': {
     title: 'Terms of Use · Bonsai',

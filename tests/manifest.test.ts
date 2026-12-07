@@ -22,7 +22,7 @@ describe('production MV3 manifest', () => {
   it('stamps the package version into the production extension', () => {
     const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { version: string };
     expect(manifest.version).toBe(pkg.version);
-    expect(manifest.version).toBe('2.0.0');
+    expect(manifest.version).toBe('2.1.0');
   });
 
   it('requests only the four stated permissions and mandatory X origin', () => {

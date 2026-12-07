@@ -1,4 +1,4 @@
-# Bonsai v2.0.0
+# Bonsai v2.1.0
 
 Canonical site: https://bonsai-x.vercel.app
 Download: https://bonsai-x.vercel.app/download

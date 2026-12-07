@@ -33,10 +33,13 @@ describe('release configuration', () => {
     for (const link of links) expect(link.startsWith('https://github.com/0xMashrafe/bonsai')).toBe(true);
   });
 
-  it('keeps package and changelog on v2.0.0', () => {
+  it('keeps package and changelog on v2.1.0', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
-    expect(pkg.version).toBe('2.0.0');
-    expect(readFileSync('CHANGELOG.md', 'utf8')).toContain('## v2.0.0');
+    expect(pkg.version).toBe('2.1.0');
+    expect(readFileSync('CHANGELOG.md', 'utf8')).toContain('## v2.1.0');
+    const site = readFileSync('web/src/site-content.ts', 'utf8');
+    expect(site).toContain(`export const VERSION = '${pkg.version}';`);
+    expect(readFileSync('web/public/llms.txt', 'utf8')).toContain(`# Bonsai v${pkg.version}`);
   });
 
 
@@ -45,7 +48,9 @@ describe('release configuration', () => {
       expect(readFileSync(file, 'utf8').length).toBeGreaterThan(20);
     }
     const meta = JSON.parse(readFileSync('web/public/download-meta.json', 'utf8')) as { version: string; sha256: string; size: number };
-    expect(meta.version).toBe('2.0.0');
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+    expect(meta.version).toBe(pkg.version);
+    expect(meta.version).toBe('2.1.0');
     expect(meta.sha256).toMatch(/^[a-f0-9]{64}$/);
     expect(meta.size).toBeGreaterThan(100_000);
   });

@@ -10,7 +10,7 @@ describe('static route rendering', () => {
   });
 
   it('gives each route its own head and canonical', () => {
-    expect(renderRoute('/download').head).toContain('<title>Download Bonsai v2.0.0 for Chrome</title>');
+    expect(renderRoute('/download').head).toContain('<title>Download Bonsai v2.1.0 for Chrome</title>');
     expect(renderRoute('/terms').head).toContain('https://bonsai-x.vercel.app/terms');
     expect(renderRoute('/privacy').head).toContain('https://bonsai-x.vercel.app/privacy');
   });

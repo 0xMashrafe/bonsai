@@ -2,9 +2,11 @@ import '@fontsource-variable/inter-tight';
 import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
 import { createRoot, hydrateRoot } from 'react-dom/client';
+import { Analytics } from '@vercel/analytics/react';
 import { Site, NotFound } from './App';
 import { ScrambleText } from './components/bonsai/ScrambleText';
 import { getRouteSeo } from './seo';
+import { isLocalPreview } from './site-content';
 
 const path = location.pathname;
 const container = document.getElementById('root')!;
@@ -51,7 +53,10 @@ if (path === '/studio') {
   });
 } else if (['/', '/download', '/terms', '/privacy'].includes(path)) {
   syncHead(path);
-  const page = <Site path={path} />;
+  // Cookieless Vercel Web Analytics, browser entry only. It stays off for local
+  // previews, where the insights endpoint does not exist.
+  const analytics = isLocalPreview() ? null : <Analytics />;
+  const page = <><Site path={path} />{analytics}</>;
   const rendered = container.firstElementChild?.getAttribute('data-page');
   const expected = path === '/' ? 'home' : path.slice(1);
   if (container.hasChildNodes() && rendered === expected) hydrateRoot(container, page);

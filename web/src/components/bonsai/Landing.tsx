@@ -1,8 +1,8 @@
-import { ArrowUpRight, Download, Hourglass, Lock, ShieldAlert, FlaskConical, Undo2 } from 'lucide-react';
+import { Download, Hourglass, Lock, ShieldAlert, FlaskConical, Undo2 } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ASCIIWake } from './dither';
 import { LivingDitherField } from './living';
-import { AiPill, BonsaiMark, BrandIcon, GithubMark, XMark } from './marks';
+import { AiPill, BonsaiMark, BrandIcon, GithubMark, XMark, type BrandIconName } from './marks';
 import { LiveDemo } from './LiveDemo';
 import { MagneticDotGrid } from './MagneticDotGrid';
 import { SiteFooter } from './SiteFooter';
@@ -32,7 +32,7 @@ function Hero() {
   }, []);
 
   return (
-    <section id="top" className="px-5 pb-28 pt-36">
+    <section id="top" className="px-5 pb-24 pt-32">
       <div ref={copy} className="mx-auto max-w-3xl text-center will-change-transform">
         <span className="inline-flex rounded-full border border-border bg-obsidian px-3 py-1 font-mono text-xs text-muted-foreground">works in chrome · brave · edge · <span className="ml-1 text-keep">100% free</span></span>
         <h1 className="display mt-6 text-5xl sm:text-7xl">
@@ -49,13 +49,6 @@ function Hero() {
           <TactileButton href="/studio" variant="secondary">try live studio</TactileButton>
           <TactileButton href={GITHUB_URL} variant="secondary"><GithubMark className="h-4 w-4" /> star on github</TactileButton>
         </div>
-        <div className="hero-meta mx-auto mt-7 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-white/10 bg-black/70 px-4 py-2 font-mono text-xs text-[#D4D4D8] backdrop-blur-md sm:rounded-full">
-          <span>direct download</span>
-          <span aria-hidden className="text-white/35">·</span>
-          <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="text-foreground underline decoration-white/25 underline-offset-4 hover:text-keep">release notes on github</a>
-          <span aria-hidden className="text-white/35">·</span>
-          <span>no signup, no card</span>
-        </div>
       </div>
       <LiveDemo />
     </section>
@@ -67,7 +60,7 @@ function WorksWith() {
     <section data-reveal className="mt-8 border-y border-border px-5 py-6">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm text-muted-foreground">
         <span className="font-mono text-xs">works with</span>
-        {['ChatGPT', 'Claude', 'Gemini', 'Grok', 'DeepSeek'].map(name => <span key={name} className="inline-flex items-center gap-2 font-medium text-foreground/80"><BrandIcon name={name} className="h-4 w-4" />{name}</span>)}
+        {(['ChatGPT', 'Claude', 'Gemini', 'Grok', 'DeepSeek'] as BrandIconName[]).map(name => <span key={name} className="inline-flex items-center gap-2 font-medium text-foreground/80"><BrandIcon name={name} className="h-4 w-4" />{name}</span>)}
         <span className="font-mono text-xs">or your own key</span>
       </div>
     </section>

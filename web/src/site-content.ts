@@ -89,7 +89,7 @@ export const FAQS = [
 export const ROUTE_META = {
   '/': {
     title: 'Bonsai · clean up your X following list',
-    description: 'Bonsai is a free, local-first Chrome extension for cleaning up your X following list with the AI you already use. It trims slowly, protects mutuals, and keeps every decision on your device.',
+    description: 'Bonsai is a free, local-first Chrome extension that cleans up your X following list with the AI you already use. Slow trims, locked mutuals, local data.',
   },
   '/download': {
     title: `Download Bonsai v${VERSION} for Chrome`,

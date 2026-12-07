@@ -43,6 +43,7 @@ if (path === '/studio') {
   ]).then(([, { App }]) => {
     createRoot(container).render(
       <main className="standalone-studio">
+        <h1 className="sr-only">Bonsai interactive demo</h1>
         <a className="studio-back" href="/"><ScrambleText text="← back to bonsai" /></a>
         <App demo />
       </main>,

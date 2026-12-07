@@ -39,8 +39,16 @@ const studioHead = [
   '<meta name="twitter:card" content="summary_large_image" />',
   '<meta name="twitter:image" content="https://bonsai-x.vercel.app/og-image.png" />',
   '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />',
+  '<script type="application/ld+json">' + JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: 'Bonsai interactive demo',
+    url: 'https://bonsai-x.vercel.app/studio',
+    description: 'Try the Bonsai side panel with sample profiles before touching a real X account.',
+    isPartOf: { '@type': 'WebSite', name: 'Bonsai', url: 'https://bonsai-x.vercel.app/' },
+  }) + '</script>',
 ].join('\n    ');
-writePage('dist/web/studio/index.html', studioHead, '');
+writePage('dist/web/studio/index.html', studioHead, '<main class="standalone-studio"><h1 class="sr-only">Bonsai interactive demo</h1><a class="studio-back" href="/">← back to bonsai</a></main>');
 
 const notFoundHead = [
   '<title>Page not found · Bonsai</title>',

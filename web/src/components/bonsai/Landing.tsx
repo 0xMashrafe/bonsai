@@ -1,4 +1,4 @@
-import { Download, Hourglass, Lock, ShieldAlert, FlaskConical, Undo2 } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ASCIIWake } from './dither';
 import { LivingDitherField } from './living';
@@ -34,8 +34,7 @@ function Hero() {
   return (
     <section id="top" className="px-5 pb-24 pt-32">
       <div ref={copy} className="mx-auto max-w-3xl text-center will-change-transform">
-        <span className="inline-flex rounded-full border border-border bg-obsidian px-3 py-1 font-mono text-xs text-muted-foreground">works in chrome · brave · edge · <span className="ml-1 text-keep">100% free</span></span>
-        <h1 className="display mt-6 text-5xl sm:text-7xl">
+        <h1 className="display text-5xl sm:text-7xl">
           <span className="block whitespace-nowrap text-[#FAFAFA]">clean up your{' '}
             <span className="inline-grid h-[0.9em] w-[0.9em] translate-y-[0.08em] place-items-center rounded-[0.2em] border border-border bg-obsidian align-baseline"><XMark className="h-[0.55em] w-[0.55em]" /></span></span>
           <span className="text-tide block">following list.</span>
@@ -69,7 +68,7 @@ function WorksWith() {
 
 const STEPS: { title: string; description: string; ui: ReactNode }[] = [
   { title: 'add bonsai', description: 'unzip and drop it into Chrome. no signup, no card, no password.', ui: <div className="flex items-center gap-2"><div className="grid h-8 w-8 place-items-center rounded-md border border-border"><BonsaiMark className="h-4 w-4" /></div><div className="h-1.5 flex-1 rounded bg-keep/70" /><span className="font-mono text-[10px] text-keep">added</span></div> },
-  { title: 'scan your list', description: 'open x.com/following and press scan. people who follow you back are locked safe automatically.', ui: <div className="space-y-1.5 font-mono text-[10px]"><div className="flex justify-between"><span>@close_fren</span><Lock className="h-3 w-3 text-keep" /></div><div className="flex justify-between text-muted-foreground"><span>scanning 412...</span><span>▮▮▮▯</span></div></div> },
+  { title: 'scan your list', description: 'open x.com/following and press scan. people who follow you back are locked safe automatically.', ui: <div className="space-y-1.5 font-mono text-[10px]"><div className="flex justify-between"><span>@close_fren</span><span className="text-keep">locked</span></div><div className="flex justify-between text-muted-foreground"><span>scanning 412...</span><span>▮▮▮▯</span></div></div> },
   { title: 'let ai sort the noise', description: 'tell your favorite AI who you want to keep. review anything unsure in seconds.', ui: <div className="flex flex-wrap gap-1 font-mono text-[10px]"><span className="rounded-full bg-keep/10 px-2 text-keep">keep 186</span><span className="rounded-full bg-cut/10 px-2 text-cut">cut 201</span><span className="rounded-full bg-secondary px-2 text-muted-foreground">unsure 25</span></div> },
   { title: 'unfollow slowly', description: 'bonsai trims 8 to 10 accounts an hour while you browse, then rests like a human.', ui: <div className="flex items-end gap-1" aria-hidden>{[3, 5, 2, 6, 0, 0, 4, 5, 3, 0, 6, 2].map((height, index) => <span key={index} className="w-2 rounded-sm bg-keep/70" style={{ height: 4 + height * 4 }} />)}</div> },
 ];
@@ -94,12 +93,13 @@ function HowItWorks() {
   );
 }
 
+const SPECS = [
+  { index: '01', figure: '~40/day', title: 'human rhythm', note: 'random breaks, daytime hours only, never a sudden burst.' },
+  { index: '02', figure: '0 servers', title: 'nothing leaves your browser', note: 'no Bonsai account, no cloud sync, no background telemetry.' },
+  { index: '03', figure: '24h pause', title: 'stops when X slows down', note: 'an automatic rest day, plus a full undo list of every trim.' },
+];
+
 function Safety() {
-  const pillars = [
-    { icon: <Hourglass className="h-5 w-5" />, title: 'human rhythm', description: 'random breaks, active daytime hours only, never more than about 40 a day.' },
-    { icon: <FlaskConical className="h-5 w-5" />, title: 'practice mode first', description: 'test the entire flow with zero real unfollows until you feel ready.' },
-    { icon: <ShieldAlert className="h-5 w-5" />, title: 'auto-pause shield', description: 'stops for 24 hours if X shows any slowdown, plus a full undo list.', extra: <Undo2 className="h-3.5 w-3.5" /> },
-  ];
   return (
     <section id="safety" data-reveal className="px-5 py-20">
       <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-border bg-obsidian p-8 sm:p-14">
@@ -108,12 +108,15 @@ function Safety() {
         <div className="relative">
           <span className="font-mono text-xs text-keep">safety</span>
           <h2 className="display mt-3 text-4xl sm:text-5xl"><span className="block">built to keep your</span><span className="block text-muted-foreground"><XMark className="inline h-[0.78em] w-[0.78em] -translate-y-[0.06em]" /> account safe.</span></h2>
-          <div className="mt-12 grid gap-6 sm:grid-cols-3">
-            {pillars.map(pillar => (
-              <div key={pillar.title} className="rounded-2xl border border-border bg-background/70 p-5 backdrop-blur-sm">
-                <div className="grid h-10 w-10 place-items-center rounded-lg border border-keep/30 text-keep">{pillar.icon}</div>
-                <h3 className="mt-4 font-semibold">{pillar.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{pillar.description}</p>
+          <div className="mt-11 grid divide-y divide-border border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            {SPECS.map(spec => (
+              <div key={spec.index} className="py-6 sm:px-6 sm:first:pl-0 sm:last:pr-0">
+                <div className="flex items-baseline gap-3">
+                  <span className="font-mono text-[0.7rem] text-keep">{spec.index}</span>
+                  <span className="font-mono text-xl font-medium tight text-foreground">{spec.figure}</span>
+                </div>
+                <h3 className="mt-3 text-base font-semibold tight">{spec.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{spec.note}</p>
               </div>
             ))}
           </div>

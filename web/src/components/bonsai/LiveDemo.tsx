@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Lock, ShieldCheck } from 'lucide-react';
 import { playActionClick } from '../../../../lib/sound';
 import { LivingDitherField } from './living';
 import { BonsaiMark, Verified, XMark } from './marks';
@@ -111,8 +110,7 @@ export function LiveDemo() {
                         </div>
                         <div className="truncate font-mono text-[10px] text-muted-foreground">@{account.handle}</div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] ${gone ? 'border-border bg-secondary text-muted-foreground' : pillTone(mutual ? 'locked' : choice === 'lock' ? 'locked' : state)}`}>
-                            {mutual || choice === 'lock' ? <Lock className="h-2.5 w-2.5" /> : <BonsaiMark className="h-2.5 w-2.5" />}
+                          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] ${gone ? 'border-border bg-secondary text-muted-foreground' : pillTone(mutual ? 'locked' : choice === 'lock' ? 'locked' : state)}`}>
                             {gone ? 'practice unfollowed' : mutual ? 'mutual · always locked' : choice === 'lock' ? 'locked by you' : account.ai}
                           </span>
                           {!mutual && !gone && (
@@ -179,8 +177,8 @@ export function LiveDemo() {
             <button type="button" onClick={trim} disabled={Boolean(running)} className="relative inline-flex items-center justify-center gap-1.5 rounded-full bg-keep px-3 py-2 text-[12px] font-semibold text-background transition-[opacity,transform] duration-200 hover:brightness-105 active:scale-[0.99] disabled:opacity-60">
               {queue.length || running ? 'Start trimming' : 'Reset demo'}
             </button>
-            <p className="relative flex items-start gap-1.5 text-[9.5px] leading-snug text-muted-foreground">
-              <ShieldCheck className="mt-px h-3 w-3 shrink-0 text-keep" />mutuals stay locked. practice runs never touch your real account.
+            <p className="relative font-mono text-[9.5px] leading-snug text-muted-foreground">
+              <span aria-hidden className="text-keep">▪</span> mutuals stay locked. practice runs never touch your real account.
             </p>
           </aside>
         </div>

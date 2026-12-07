@@ -74,6 +74,23 @@ describe('Bonsai launch site', () => {
     expect(screen.getAllByRole('button', { name: /Start trimming/i }).length).toBeGreaterThan(0);
   });
 
+  it('opens on the headline and lists safety as a typographic spec grid', () => {
+    render(<Site path="/" />);
+    expect(screen.queryByText(/works in chrome/i)).toBeNull();
+    expect(screen.queryByText(/100% free/i)).toBeNull();
+    const safety = document.querySelector('#safety');
+    expect(safety).toBeTruthy();
+    expect(within(safety as HTMLElement).getByText('01')).toBeTruthy();
+    expect(within(safety as HTMLElement).getByText('02')).toBeTruthy();
+    expect(within(safety as HTMLElement).getByText('03')).toBeTruthy();
+    for (const figure of ['~40/day', '0 servers', '24h pause']) {
+      expect(within(safety as HTMLElement).getByText(figure)).toBeTruthy();
+    }
+    // the only svg left in the section is the real X mark in the heading
+    expect((safety as HTMLElement).querySelectorAll('svg')).toHaveLength(1);
+    expect((safety as HTMLElement).querySelectorAll('svg')[0]?.getAttribute('aria-label')).toBe('X');
+  });
+
   it('uses the obsidian pace switch and shows the license in the footer', async () => {
     render(<Site path="/" />);
     const gentle = screen.getByRole('button', { name: /Extra Gentle/i });

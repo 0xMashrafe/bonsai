@@ -1,4 +1,4 @@
-import { BONSAI_VERSION } from './version';
+import { BONSAI_VERSION } from './version.js';
 import type { ActivityEntry } from './types';
 
 export const REPORT_ENDPOINT = 'https://bonsai-x.vercel.app/api/report';

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { BONSAI_VERSION } from '../lib/version';
+import { BONSAI_VERSION } from '../lib/version.js';
 
 export interface ApiRequest {
   method?: string;

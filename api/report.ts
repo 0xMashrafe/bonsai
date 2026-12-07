@@ -1,5 +1,5 @@
-import { sanitizeReportText } from '../lib/report';
-import { MAX_REPORT_BYTES, REPORT_ORIGIN, allowReportCors, header, insertRow, reportRateLimited, sendJson, type ApiRequest, type ApiResponse } from './_shared';
+import { sanitizeReportText } from '../lib/report.js';
+import { MAX_REPORT_BYTES, REPORT_ORIGIN, allowReportCors, header, insertRow, reportRateLimited, sendJson, type ApiRequest, type ApiResponse } from './_shared.js';
 
 function fallback() {
   return { ok: false, fallback: 'https://github.com/0xMashrafe/bonsai/issues/new' };

@@ -1,4 +1,4 @@
-import { BONSAI_VERSION, allowedDownloadSource, insertRow, type ApiRequest, type ApiResponse } from './_shared';
+import { BONSAI_VERSION, allowedDownloadSource, insertRow, type ApiRequest, type ApiResponse } from './_shared.js';
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   const source = allowedDownloadSource(req.query?.source);

@@ -1,4 +1,4 @@
-import { sendJson, supabaseCount, type ApiRequest, type ApiResponse } from './_shared';
+import { sendJson, supabaseCount, type ApiRequest, type ApiResponse } from './_shared.js';
 
 async function githubDownloads(): Promise<number> {
   try {

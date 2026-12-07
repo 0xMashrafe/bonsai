@@ -1,5 +1,6 @@
 import { reduceCircuitBreaker } from './circuit-breaker';
 import { computeNextAction, localDayKey } from './scheduler';
+import { recordCleaningDay } from './progress';
 import { syncQueue } from './storage';
 import type { Account, AppState, AutopilotStatus, HistoryEntry, SafetyPreset } from './types';
 import type { ProfileActionResult } from './autopilot';
@@ -34,10 +35,17 @@ export function applyActionResult(state: AppState, account: Account, result: Pro
   next.autopilot.queue = next.autopilot.queue.filter(handle => handle !== account.handle);
   const moved = next.accounts.find(item => item.handle === account.handle);
   if (moved) {
-    if (result.status === 'dry-run' || result.status === 'unfollowed') moved.status = 'done';
+    if (result.status === 'dry-run' || result.status === 'unfollowed') {
+      moved.status = 'done';
+      if (result.status === 'unfollowed' && !state.settings.simulationMode) moved.trimmedAt = now;
+    }
     else if (moved.status === 'queued') moved.status = 'to_review';
   }
   next.history.unshift(historyFor(account, result, now, result.status === 'dry-run' || state.settings.simulationMode));
+  if (result.status === 'unfollowed' && !state.settings.simulationMode) {
+    next.cleaningLog = recordCleaningDay(next.cleaningLog, day);
+    next.totalTrimmed = Math.max(0, Math.floor(next.totalTrimmed ?? 0)) + 1;
+  }
   next.history = next.history.slice(0, 2000);
   next.activity.unshift({ id: `activity-${now}-${account.handle}`, timestamp: now, message: `@${account.handle} · ${result.detail}`, tone: result.status === 'unfollowed' || result.status === 'dry-run' ? 'success' : result.status === 'skipped' ? 'neutral' : 'warning' });
   next.activity = next.activity.slice(0, 120);

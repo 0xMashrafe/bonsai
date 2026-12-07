@@ -27,6 +27,19 @@ describe('Bonsai launch site', () => {
     expect(screen.getByRole('link', { name: /star on github/i }).getAttribute('href')).toBe('https://github.com/0xMashrafe/bonsai');
     expect(screen.getByRole('link', { name: /release notes on github/i }).getAttribute('href')).toBe('https://github.com/0xMashrafe/bonsai/releases');
     expect(screen.queryByText(/npx bonsai-x/i)).toBeNull();
+    const meta = screen.getByText('no signup, no card').parentElement;
+    expect(meta?.className).toContain('backdrop-blur-md');
+    expect(meta?.className).toContain('bg-black/70');
+    expect(document.querySelectorAll('[data-reveal]').length).toBeGreaterThan(3);
+  });
+
+  it('uses the exact GitHub Octicon path and keeps every brand mark drawable', () => {
+    render(<LandingPage />);
+    const path = screen.getByRole('link', { name: /star on github/i }).querySelector('svg path');
+    expect(path?.getAttribute('d')).toMatch(/^M12 \.297c-6\.63/);
+    for (const mark of document.querySelectorAll('svg')) {
+      expect(mark.getAttribute('viewBox')).toBeTruthy();
+    }
   });
 
   it('lets visitors use the recessed Keep, Unfollow and Protect controls', async () => {

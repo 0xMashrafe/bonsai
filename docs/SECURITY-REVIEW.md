@@ -45,8 +45,8 @@ Findings were converted into regression tests before fixes.
 
 ## Verified results
 
-- 82 Vitest unit and component tests across 19 files, on `vmThreads` with `maxWorkers: 2`.
-- 8 Playwright browser tests, including desktop and 390px overflow, first-trim consent, practice mode, zero third-party runtime requests, and axe serious/critical checks.
+- 112 Vitest unit and component tests across 24 files, on `vmThreads` with `maxWorkers: 2`.
+- 10 Playwright browser tests, including desktop and 390px overflow, first-trim consent, practice mode, scan stop order, brand mark geometry, Lenis anchors and reduced motion, zero third-party runtime requests, and axe serious/critical checks.
 - TypeScript and both production builds.
 - Real unpacked MV3 smoke on a forced-localhost HTTPS fixture: fetch plus XHR plus DOM capture, no extra GraphQL calls, two practice runs on one reused managed tab, zero clicks, zero page errors.
 - Production manifest: only `storage`, `alarms`, `tabs`, `sidePanel`, and `https://x.com/*` required; provider hosts optional.

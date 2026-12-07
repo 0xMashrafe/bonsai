@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDemoState, DEFAULT_STATE, deriveStatus, hydrateState, mergeAccounts, queueApprovedCuts, syncQueue, triageAccount } from '../lib/storage';
+import { buildDemoState, DEFAULT_STATE, deriveStatus, hydrateState, mergeAccounts, queueApprovedCuts, syncQueue, triageAccount, unqueueAccounts } from '../lib/storage';
 import type { Account, CapturedAccount } from '../lib/types';
 
 const incoming: CapturedAccount = {
@@ -118,6 +118,21 @@ describe('account and queue invariants', () => {
     expect(triageAccount(base, undefined, true).status).toBe('kept');
     expect(triageAccount({ ...base, whitelisted: true, status: 'kept' }, undefined, false).status).toBe('to_review');
     expect(triageAccount({ ...base, verdict: 'cut', status: 'queued' }, undefined, false)).toMatchObject({ status: 'to_review', verdict: 'cut' });
+  });
+
+  it('queues only selected AI cuts and can put them back without losing the AI reason', () => {
+    const first = { ...baseAccount('first'), verdict: 'cut' as const, aiReason: 'Hype threads' };
+    const second = { ...baseAccount('second'), verdict: 'cut' as const, aiReason: 'Repost farm' };
+    const third = { ...baseAccount('third'), status: 'kept' as const, verdict: 'keep' as const };
+    const state = { ...structuredClone(DEFAULT_STATE), accounts: [first, second, third] };
+    const queued = queueApprovedCuts(state, ['first']);
+    expect(queued.accounts.find(account => account.handle === 'first')?.status).toBe('queued');
+    expect(queued.accounts.find(account => account.handle === 'second')?.status).toBe('to_review');
+    expect(queued.autopilot.queue).toEqual(['first']);
+
+    const undone = unqueueAccounts(queued, ['first']);
+    expect(undone.accounts.find(account => account.handle === 'first')).toMatchObject({ status: 'to_review', verdict: 'cut', aiReason: 'Hype threads' });
+    expect(undone.autopilot.queue).toEqual([]);
   });
 
   it('derives legacy status and keeps the queue in lockstep', () => {

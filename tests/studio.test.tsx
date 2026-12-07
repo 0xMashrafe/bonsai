@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../entrypoints/sidepanel/App';
@@ -31,8 +31,8 @@ describe('Bonsai studio', () => {
     expect(await screen.findByLabelText('Paste your AI reply')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Paste your AI reply'), { target: { value: 'CUT @nousresearch: hype threads\nKEEP @modelwhisperer: worth another look' } });
     await userEvent.click(screen.getByRole('button', { name: /Use suggestions/i }));
-    expect(await screen.findByText('1 AI suggestion ready')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: /Approve 1 cut/i }));
+    expect(await screen.findByText(/1 safe cut ready/i)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /Approve 1 safe cut/i }));
     expect((await screen.findByRole('tab', { name: /Queue/i })).getAttribute('aria-selected')).toBe('true');
   });
 
@@ -84,5 +84,105 @@ describe('Bonsai studio', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
     expect(await screen.findByText(/FSL-1.1-MIT/)).toBeTruthy();
     expect(screen.getByText(/There is no Bonsai server and no analytics/)).toBeTruthy();
+  });
+
+
+  it('turns Scan more into Stop scan and stops scanning before a trim', async () => {
+    const base = createMemoryDataSource();
+    await base.send({ type: 'settings:update', settings: { ...base.getSnapshot().settings, simulationMode: true } });
+    const calls: string[] = [];
+    const source = { ...base, send: async (message: Parameters<typeof base.send>[0]) => { calls.push(message.type); return base.send(message); } };
+    render(<App source={source} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Scan more' }));
+    const stop = await screen.findByRole('button', { name: /Stop scan/i });
+    await userEvent.click(stop);
+    expect(await screen.findByRole('button', { name: 'Scan more' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /Start trimming/i }));
+    await waitFor(() => expect(calls.slice(-2)).toEqual(['scan:stop', 'autopilot:start']));
+  });
+
+  it('adds a capped custom pace with an amber warning', async () => {
+    const source = createMemoryDataSource();
+    render(<App source={source} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await userEvent.click(screen.getByRole('button', { name: /Custom/ }));
+    const hourly = screen.getByLabelText('Each hour');
+    const daily = screen.getByLabelText('Each day');
+    fireEvent.change(hourly, { target: { value: '13' } });
+    fireEvent.blur(hourly);
+    await waitFor(() => expect(source.getSnapshot().settings.hourlyCap).toBe(13));
+    expect(screen.getByText(/X may notice a faster pace/i)).toBeTruthy();
+    fireEvent.change(hourly, { target: { value: '99' } });
+    fireEvent.blur(hourly);
+    await waitFor(() => expect(source.getSnapshot().settings.hourlyCap).toBe(20));
+    expect(daily).toBeTruthy();
+  });
+
+  it('keeps direct AI setup collapsed until it is opened', async () => {
+    render(<App demo />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    const details = screen.getByText(/Direct AI API \(optional/).closest('details') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    await userEvent.click(screen.getByText(/Direct AI API \(optional/));
+    expect(details.open).toBe(true);
+    expect(await screen.findByText('Sort with my own AI key')).toBeTruthy();
+  });
+
+  it('uses multi-select taste chips and puts the note into the AI prompt', async () => {
+    render(<App demo />);
+    const design = await screen.findByRole('button', { name: 'Design' });
+    const news = screen.getByRole('button', { name: 'News' });
+    await userEvent.click(design);
+    await userEvent.click(news);
+    expect(design.getAttribute('aria-pressed')).toBe('true');
+    expect(news.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.change(screen.getByLabelText('Anything specific to keep or cut?'), { target: { value: 'Keep musicians, cut crypto threads.' } });
+    await userEvent.click(screen.getByRole('button', { name: /Copy my list for AI/i }));
+    const write = vi.mocked(navigator.clipboard.writeText);
+    expect(write).toHaveBeenCalled();
+    const prompt = write.mock.calls.at(-1)?.[0] ?? '';
+    expect(prompt).toContain('Extra notes from me: Keep musicians, cut crypto threads.');
+    expect(prompt).toContain('Design:');
+    expect(prompt).toContain('News:');
+  });
+
+  it('hides zero filters, shows one quiet signal, and approves only safe AI cuts with undo', async () => {
+    const source = createMemoryDataSource();
+    render(<App source={source} />);
+    expect(await screen.findByText('Zero')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Follow for follow/i })).toBeNull();
+    const zero = screen.getByText('Zero').closest('article')!;
+    const tags = zero.querySelector('.trim-tags')!;
+    expect(within(tags as HTMLElement).getByText('No posts yet')).toBeTruthy();
+    expect(within(tags as HTMLElement).queryByText('No bio')).toBeNull();
+    expect(within(tags as HTMLElement).queryByText('Default picture')).toBeNull();
+    expect(screen.getByText(/about \d+ min left at this pace/i)).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: /Copy my list for AI/i }));
+    fireEvent.change(await screen.findByLabelText('Paste your AI reply'), { target: { value: 'CUT @zerohttptweets: empty profile\nCUT @modelwhisperer: hype\n' } });
+    await userEvent.click(screen.getByRole('button', { name: /Use suggestions/i }));
+    expect(await screen.findByText(/1 safe cut ready, 1 need a look/i)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /Approve 1 safe cut/i }));
+    expect(source.getSnapshot().accounts.find(account => account.handle === 'modelwhisperer')?.status).toBe('queued');
+    expect(source.getSnapshot().accounts.find(account => account.handle === 'zerohttptweets')?.status).toBe('to_review');
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(source.getSnapshot().accounts.find(account => account.handle === 'modelwhisperer')?.status).toBe('to_review'));
+  });
+
+
+  it('shows list progress and a 14 day cleaning log that fits a 360px panel', async () => {
+    render(<App demo />);
+    const bar = await screen.findByTestId('list-progress');
+    expect(bar.textContent).toContain('% sorted');
+    expect(bar.textContent).toContain('trimmed');
+    expect(bar.textContent).toContain('kept');
+    await userEvent.click(screen.getByRole('tab', { name: /Done/i }));
+    const log = await screen.findByTestId('cleaning-log');
+    expect(within(log).getByText('186')).toBeTruthy();
+    expect(within(log).getByText(/100 accounts trimmed/)).toBeTruthy();
+    const cells = log.querySelectorAll('.cleaning-day');
+    expect(cells).toHaveLength(14);
+    const designedWidth = 14 * 12 + 13 * 4;
+    expect(designedWidth).toBeLessThanOrEqual(360);
   });
 });

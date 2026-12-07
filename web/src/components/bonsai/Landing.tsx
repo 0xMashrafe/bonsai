@@ -1,11 +1,12 @@
 import { ArrowUp, ArrowUpRight, Download, Hourglass, Lock, ShieldAlert, FlaskConical, Undo2 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ASCIIWake } from './dither';
 import { DitherWordmark, LivingDitherField } from './living';
 import { AiPill, BonsaiMark, BrandIcon, GithubMark, XMark } from './marks';
 import { LiveDemo } from './LiveDemo';
 import { MagneticDotGrid } from './MagneticDotGrid';
 import { playActionClick } from '../../../../lib/sound';
+import { startSmoothScroll } from '../../smooth-scroll';
 
 export const GITHUB_URL = 'https://github.com/0xMashrafe/bonsai';
 export const RELEASES_URL = `${GITHUB_URL}/releases`;
@@ -49,9 +50,26 @@ function Nav() {
 }
 
 function Hero() {
+  const copy = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        if (copy.current) copy.current.style.transform = `translate3d(0, ${Math.min(320, window.scrollY) * 0.05}px, 0)`;
+      });
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); if (frame) window.cancelAnimationFrame(frame); };
+  }, []);
+
   return (
     <section id="top" className="px-5 pb-28 pt-36">
-      <div className="mx-auto max-w-3xl text-center">
+      <div ref={copy} className="mx-auto max-w-3xl text-center will-change-transform">
         <span className="inline-flex rounded-full border border-border bg-obsidian px-3 py-1 font-mono text-xs text-muted-foreground">works in chrome · brave · edge · <span className="ml-1 text-keep">100% free</span></span>
         <h1 className="display mt-6 text-5xl sm:text-7xl">
           <span className="block whitespace-nowrap text-[#FAFAFA]">clean up your{' '}
@@ -66,7 +84,13 @@ function Hero() {
           <Btn href={DOWNLOAD_URL} download solid><Download className="h-4 w-4" />download for chrome</Btn>
           <Btn href={GITHUB_URL}><GithubMark className="h-4 w-4" />star on github</Btn>
         </div>
-        <p className="mt-4 font-mono text-xs text-muted-foreground">direct download · <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="text-foreground/80 underline decoration-white/20 underline-offset-4 hover:text-keep">release notes on github</a> · no signup, no card</p>
+        <div className="hero-meta mx-auto mt-7 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-white/10 bg-black/70 px-4 py-2 font-mono text-xs text-[#D4D4D8] backdrop-blur-md sm:rounded-full">
+          <span>direct download</span>
+          <span aria-hidden className="text-white/35">·</span>
+          <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="text-foreground underline decoration-white/25 underline-offset-4 hover:text-keep">release notes on github</a>
+          <span aria-hidden className="text-white/35">·</span>
+          <span>no signup, no card</span>
+        </div>
       </div>
       <LiveDemo />
     </section>
@@ -75,7 +99,7 @@ function Hero() {
 
 function WorksWith() {
   return (
-    <section className="mt-8 border-y border-border px-5 py-6">
+    <section data-reveal className="mt-8 border-y border-border px-5 py-6">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm text-muted-foreground">
         <span className="font-mono text-xs">works with</span>
         {['ChatGPT', 'Claude', 'Gemini', 'Grok', 'DeepSeek'].map(name => <span key={name} className="inline-flex items-center gap-2 font-medium text-foreground/80"><BrandIcon name={name} className="h-4 w-4" />{name}</span>)}
@@ -94,7 +118,7 @@ const STEPS: { title: string; description: string; ui: ReactNode }[] = [
 
 function HowItWorks() {
   return (
-    <section id="how" className="px-5 py-32">
+    <section id="how" data-reveal className="px-5 py-32">
       <div className="mx-auto max-w-6xl">
         <h2 className="display text-4xl sm:text-5xl"><span className="block">from messy feed to</span><span className="block text-muted-foreground">clean signal in two minutes.</span></h2>
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -119,7 +143,7 @@ function Safety() {
     { icon: <ShieldAlert className="h-5 w-5" />, title: 'auto-pause shield', description: 'stops for 24 hours if X shows any slowdown, plus a full undo list.', extra: <Undo2 className="h-3.5 w-3.5" /> },
   ];
   return (
-    <section id="safety" className="px-5 py-20">
+    <section id="safety" data-reveal className="px-5 py-20">
       <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-border bg-obsidian p-8 sm:p-14">
         <div className="grain pointer-events-none absolute inset-0 opacity-60" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 opacity-45"><LivingDitherField shape="mist" pixel={3} intensity={0.95} /></div>
@@ -143,7 +167,7 @@ function Safety() {
 
 function Free() {
   return (
-    <section className="px-5 py-32">
+    <section data-reveal className="px-5 py-32">
       <p className="text-center text-lg"><span className="text-tide">for personal use, bonsai is</span></p>
       <ASCIIWake word="free" className="mx-auto mt-4 h-[38vw] max-h-[460px] min-h-[160px] max-w-7xl cursor-crosshair" />
       <ul className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-3 text-sm">
@@ -160,7 +184,7 @@ function Footer() {
     ['project', [['github', GITHUB_URL], ['releases', RELEASES_URL], ['FSL-1.1-MIT', LICENSE_URL]]],
   ];
   return (
-    <footer id="download" className="relative overflow-hidden border-t border-border px-5 pt-20">
+    <footer id="download" data-reveal className="relative overflow-hidden border-t border-border px-5 pt-20">
       <div className="mx-auto grid max-w-6xl gap-12 md:grid-cols-[1.2fr_1fr]">
         <div>
           <p className="display text-4xl sm:text-5xl"><span className="block">a calmer <XMark className="inline h-[0.78em] w-[0.78em] -translate-y-[0.06em]" /> feed.</span><span className="text-tide block">one slow unfollow at a time.</span></p>
@@ -196,6 +220,25 @@ function Footer() {
 }
 
 export function Landing() {
+  useEffect(() => {
+    const stop = startSmoothScroll();
+    const elements = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'));
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
+      elements.forEach(element => element.classList.add('is-visible'));
+      return stop;
+    }
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    elements.forEach(element => observer.observe(element));
+    return () => { observer.disconnect(); stop(); };
+  }, []);
+
   return (
     <div className="min-h-screen overflow-x-hidden text-foreground">
       <MagneticDotGrid />

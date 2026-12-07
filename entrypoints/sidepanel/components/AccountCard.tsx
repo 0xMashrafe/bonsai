@@ -1,4 +1,5 @@
 import { ArrowUpRight, BadgeCheck, Check, Lock, Scissors, ShieldCheck, Undo2 } from 'lucide-react';
+import { needsYourEye, primarySignal, SIGNAL_LABELS } from '../../../lib/account-signals';
 import type { Account } from '../../../lib/types';
 import { Avatar, Badge, SegButton, Segmented, formatCompact } from './ui';
 
@@ -17,9 +18,10 @@ export function AccountCard({ account, onKeep, onCut, onLock, onRestore }: {
   onRestore: () => void;
 }) {
   const suggestion = aiLabel(account);
-  const needsEye = !account.bio.trim() || account.statusesCount === 0;
-  const protectedAccount = account.whitelisted || account.followsYou;
+  const needsEye = needsYourEye(account);
   const inReview = account.status === 'to_review';
+  const signal = inReview ? primarySignal(account) : null;
+  const protectedAccount = account.whitelisted || account.followsYou;
   const tag = account.followsYou
     ? <Badge tone="keep"><Lock size={10} />Follows you · locked</Badge>
     : account.whitelisted ? <Badge tone="keep"><ShieldCheck size={10} />Locked</Badge>
@@ -45,6 +47,7 @@ export function AccountCard({ account, onKeep, onCut, onLock, onRestore }: {
         <div className="trim-tags">
           {tag}
           {needsEye && inReview && <Badge tone="unsure">Needs your eye</Badge>}
+          {signal && <Badge tone="muted">{SIGNAL_LABELS[signal]}</Badge>}
           {suggestion && <Badge tone={account.verdict === 'cut' ? 'cut' : 'keep'}>{suggestion}</Badge>}
         </div>
       </div>
@@ -57,7 +60,7 @@ export function AccountCard({ account, onKeep, onCut, onLock, onRestore }: {
     </Segmented>}
 
     {!inReview && <div className="trim-secondary">
-      <button type="button" className="text-button" onClick={onRestore}><Undo2 size={12} />Move back to review</button>
+      <button type="button" className="text-button" onClick={onRestore}><Undo2 size={12} />{account.status === 'done' ? 'Undo' : 'Move back to review'}</button>
       {account.status === 'done' && <a className="text-button" href={`https://x.com/${account.handle}`} target="_blank" rel="noreferrer">Open on X <ArrowUpRight size={11} /></a>}
     </div>}
   </article>;

@@ -1,4 +1,5 @@
 import { createDemoAccounts } from './demo-data';
+import { cleaningLogTotal, dayKey, deriveCleaningLog, sanitizeCleaningLog } from './progress';
 import type { Account, AccountStatus, AppState, CapturedAccount, Verdict } from './types';
 
 const STORAGE_KEY = 'bonsai-state-v1';
@@ -10,11 +11,12 @@ export const DEFAULT_STATE: AppState = {
   settings: {
     simulationMode: false, trimConsentAccepted: false, preset: 'balanced', hourlyCap: 9,
     dailyTarget: 40, activeStart: '09:00', activeEnd: '23:00',
-    ai: { provider: 'openrouter', endpoint: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4.1-mini', apiKey: '', preset: 'ai-research', customRules: '' },
+    ai: { provider: 'openrouter', endpoint: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4.1-mini', apiKey: '', preset: 'ai-research', interests: ['ai-research'], customRules: '' },
   },
   autopilot: { status: 'idle', queue: [], totalQueued: 0, nextActionAt: null, actionTimestamps: [], actionsToday: 0, dailyDate: '', dailyTarget: 40, consecutiveFailures: 0, lockedUntil: null, lockReason: null, managedTabId: null },
-  scan: { status: 'idle', tabId: null, lastRunAt: null, enrichmentActive: false, staleScrolls: 0, error: null },
+  scan: { status: 'idle', tabId: null, lastRunAt: null, enrichmentActive: false, staleScrolls: 0, error: null, sessionId: null, found: 0, newCount: 0, startedAt: null, stopReason: null },
   history: [], activity: [],
+  cleaningLog: {}, totalTrimmed: 0,
   onboarding: { dismissed: false, visitedFollowing: false, scanned: false, curated: false, practiced: false },
 };
 
@@ -22,7 +24,7 @@ export function buildDemoState(): AppState {
   return {
     ...structuredClone(DEFAULT_STATE),
     accounts: createDemoAccounts(),
-    scan: { status: 'complete', tabId: null, lastRunAt: Date.now(), enrichmentActive: true, staleScrolls: 0, error: null },
+    scan: { status: 'complete', tabId: null, lastRunAt: Date.now(), enrichmentActive: true, staleScrolls: 0, error: null, sessionId: null, found: 8, newCount: 8, startedAt: null, stopReason: 'complete' },
     onboarding: { dismissed: false, visitedFollowing: true, scanned: true, curated: false, practiced: false },
     activity: [{ id: 'demo-scan', timestamp: Date.now(), message: 'Demo scan completed · 8 public sample profiles', tone: 'success' }],
   };
@@ -111,10 +113,12 @@ export function mergeAccounts(existing: Account[], incoming: CapturedAccount[], 
   return [...merged.values()];
 }
 
-export function queueApprovedCuts(state: AppState): AppState {
+export function queueApprovedCuts(state: AppState, handles?: string[]): AppState {
+  const selected = handles ? new Set(handles.map(handle => handle.toLowerCase())) : null;
   const accounts = state.accounts.map(account => {
     if (account.followsYou) return { ...account, status: 'mutual' as const };
     if (account.whitelisted) return { ...account, status: 'kept' as const };
+    if (selected && !selected.has(account.handle)) return account;
     if (account.verdict === 'cut' && account.status !== 'done') return { ...account, status: 'queued' as const };
     return account;
   });
@@ -128,6 +132,37 @@ export function queueApprovedCuts(state: AppState): AppState {
       nextActionAt: running ? synced.autopilot.nextActionAt : null,
     },
   };
+}
+
+export function undoTrimmedAccount(state: AppState, handle: string, now = Date.now()): AppState {
+  const normalizedHandle = handle.toLowerCase();
+  const account = state.accounts.find(item => item.handle === normalizedHandle);
+  if (!account) return state;
+  const entry = state.history.find(item => item.handle === normalizedHandle && item.action === 'unfollowed' && !item.dryRun && !item.undoneAt);
+  const todayKey = dayKey(new Date(now));
+  let cleaningLog = sanitizeCleaningLog(state.cleaningLog, todayKey);
+  let totalTrimmed = Math.max(0, Math.floor(state.totalTrimmed ?? 0));
+  let history = state.history;
+  const trimTime = entry?.timestamp ?? account.trimmedAt;
+  if (trimTime !== undefined) {
+    const entryDay = dayKey(new Date(trimTime));
+    if (Object.prototype.hasOwnProperty.call(cleaningLog, entryDay)) cleaningLog = { ...cleaningLog, [entryDay]: Math.max(0, cleaningLog[entryDay]! - 1) };
+    totalTrimmed = Math.max(0, totalTrimmed - 1);
+    if (entry) history = state.history.map(item => item.id === entry.id ? { ...item, undoneAt: now } : item);
+  }
+  const accounts = state.accounts.map(item => item.handle !== normalizedHandle ? item : { ...item, status: 'to_review' as const, verdict: 'unscored' as const, aiReason: undefined, trimmedAt: undefined });
+  return syncQueue({ ...state, accounts, history, cleaningLog, totalTrimmed });
+}
+
+export function unqueueAccounts(state: AppState, handles: string[]): AppState {
+  const selected = new Set(handles.map(handle => handle.toLowerCase()));
+  const accounts = state.accounts.map(account => {
+    if (!selected.has(account.handle) || account.status !== 'queued') return account;
+    if (account.followsYou) return { ...account, status: 'mutual' as const };
+    if (account.whitelisted) return { ...account, status: 'kept' as const };
+    return { ...account, status: 'to_review' as const };
+  });
+  return syncQueue({ ...state, accounts });
 }
 
 export function triageAccount(account: Account, verdict?: Verdict, whitelisted?: boolean): Account {
@@ -184,15 +219,23 @@ function normalizeLegacyState(value: Partial<AppState> | undefined): Partial<App
 
 export function hydrateState(value: Partial<AppState> | undefined): AppState {
   const normalized = normalizeLegacyState(value);
+  const history = Array.isArray(normalized?.history) ? normalized.history : [];
+  const todayKey = dayKey(new Date());
+  let cleaningLog = sanitizeCleaningLog(normalized?.cleaningLog, todayKey);
+  if (!Object.keys(cleaningLog).length) cleaningLog = deriveCleaningLog(history, todayKey);
+  const realHistory = history.filter(entry => entry.action === 'unfollowed' && !entry.dryRun && !entry.undoneAt).length;
+  const persistedTotal = typeof normalized?.totalTrimmed === 'number' && Number.isFinite(normalized.totalTrimmed) ? Math.floor(normalized.totalTrimmed) : 0;
   const next = {
     ...structuredClone(DEFAULT_STATE), ...(normalized ?? {}),
-    settings: { ...DEFAULT_STATE.settings, ...(normalized?.settings ?? {}), ai: { ...DEFAULT_STATE.settings.ai, ...(normalized?.settings?.ai ?? {}) } },
+    settings: { ...DEFAULT_STATE.settings, ...(normalized?.settings ?? {}), ai: { ...DEFAULT_STATE.settings.ai, ...(normalized?.settings?.ai ?? {}), interests: Array.isArray(normalized?.settings?.ai?.interests) ? normalized.settings.ai.interests : DEFAULT_STATE.settings.ai.interests } },
     autopilot: { ...DEFAULT_STATE.autopilot, ...(normalized?.autopilot ?? {}) },
     scan: { ...DEFAULT_STATE.scan, ...(normalized?.scan ?? {}) },
     onboarding: { ...DEFAULT_STATE.onboarding, ...(normalized?.onboarding ?? {}) },
     accounts: Array.isArray(normalized?.accounts) ? normalized.accounts : [],
-    history: Array.isArray(normalized?.history) ? normalized.history : [],
+    history,
     activity: Array.isArray(normalized?.activity) ? normalized.activity : [],
+    cleaningLog,
+    totalTrimmed: Math.max(0, persistedTotal, realHistory, cleaningLogTotal(cleaningLog)),
   };
   return syncQueue(next);
 }

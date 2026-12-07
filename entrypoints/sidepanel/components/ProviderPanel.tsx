@@ -27,19 +27,19 @@ export function ProviderPanel({ settings, accounts, onSave, onVerdicts, notify }
 
   const save = async () => {
     const saved = await onSave(form);
-    if (saved) notify('Your AI provider is saved on this device.', 'success');
+    if (saved) notify('Your AI settings are saved on this device.', 'success');
   };
 
   const run = async () => {
-    if (preset.keyRequired && !form.apiKey.trim()) return setError('Add your provider key, or choose Local Ollama.');
-    if (!form.model.trim()) return setError('Add the model name your provider should use.');
+    if (preset.keyRequired && !form.apiKey.trim()) return setError('Add your AI key, or choose Local Ollama.');
+    if (!form.model.trim()) return setError('Add the model name your AI service should use.');
     if (!accounts.length) return setError('There is nothing waiting for a suggestion.');
     setRunning(true);
     setError('');
     controller.current = new AbortController();
     try {
       const saved = await onSave(form);
-      if (!saved) throw new Error('Your provider settings could not be saved.');
+      if (!saved) throw new Error('Your AI settings could not be saved.');
       await ensureProviderPermission(form);
       const verdicts = await scoreWithByok({
         accounts,
@@ -51,7 +51,7 @@ export function ProviderPanel({ settings, accounts, onSave, onVerdicts, notify }
       notify(`Added ${verdicts.length} suggestions with ${PROVIDER_PRESETS[form.provider].label}.`, 'success');
     } catch (cause) {
       if (!(cause instanceof DOMException && cause.name === 'AbortError')) {
-        setError(cause instanceof Error ? cause.message : 'Sorting with your provider did not finish.');
+        setError(cause instanceof Error ? cause.message : 'Sorting with your AI did not finish.');
       }
     } finally {
       setRunning(false);
@@ -61,19 +61,19 @@ export function ProviderPanel({ settings, accounts, onSave, onVerdicts, notify }
 
   return <section className="settings-section">
     <div className="settings-section-head"><Sparkles size={15} /><h4>Sort with my own AI key</h4></div>
-    <p className="settings-note">Optional. Your browser talks to the provider you choose. Bonsai never sees your key or profiles.</p>
-    <label className="field-label" htmlFor="provider">Provider</label>
+    <p className="settings-note">Optional. Your browser talks to the AI service you choose. Bonsai never sees your key or profiles.</p>
+    <label className="field-label" htmlFor="provider">AI service</label>
     <div className="select-wrap">
       <select id="provider" value={form.provider} disabled={running} onChange={event => changeProvider(event.target.value as AISettings['provider'])}>
         {Object.entries(PROVIDER_PRESETS).map(([id, item]) => <option value={id} key={id}>{item.label}</option>)}
       </select>
       <ChevronDown size={13} />
     </div>
-    <label className="field-label" htmlFor="model">Model</label>
-    <input id="model" className="text-input mono" value={form.model} disabled={running} onChange={event => setForm({ ...form, model: event.target.value })} placeholder="provider/model-name" />
-    <div className="field-label-row"><label className="field-label" htmlFor="provider-key">Provider key</label><span>Stored on this device</span></div>
+    <label className="field-label" htmlFor="model">Model name</label>
+    <input id="model" className="text-input mono" value={form.model} disabled={running} onChange={event => setForm({ ...form, model: event.target.value })} placeholder="model name" />
+    <div className="field-label-row"><label className="field-label" htmlFor="provider-key">AI key</label><span>Stored on this device</span></div>
     <div className="key-input">
-      <input id="provider-key" type={showKey ? 'text' : 'password'} autoComplete="off" value={form.apiKey} disabled={running} onChange={event => setForm({ ...form, apiKey: event.target.value })} placeholder={preset.keyRequired ? 'Paste your provider key' : 'Not needed for Ollama'} />
+      <input id="provider-key" type={showKey ? 'text' : 'password'} autoComplete="off" value={form.apiKey} disabled={running} onChange={event => setForm({ ...form, apiKey: event.target.value })} placeholder={preset.keyRequired ? 'Paste your AI key' : 'Not needed for Ollama'} />
       <button type="button" onClick={() => setShowKey(value => !value)}>{showKey ? 'Hide' : 'Show'}</button>
     </div>
     {error && <div className="inline-alert danger" role="alert">{error}</div>}

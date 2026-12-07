@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { scoreWithByok } from '../lib/byok';
+import type { TasteInterest } from '../lib/types';
 import { Account } from './fixtures';
 
 const accounts = Array.from({ length: 41 }, (_, index) => ({ ...Account, id: String(index), handle: `user${index}` }));
@@ -34,5 +35,5 @@ describe('BYOK auto-scoring', () => {
 });
 
 function AccountSettings() {
-  return { provider: 'openrouter' as const, endpoint: 'https://openrouter.ai/api/v1', model: 'test-model', apiKey: 'test-key', preset: 'ai-research' as const, customRules: '' };
+  return { provider: 'openrouter' as const, endpoint: 'https://openrouter.ai/api/v1', model: 'test-model', apiKey: 'test-key', preset: 'ai-research' as const, interests: ['ai-research'] as TasteInterest[], customRules: '' };
 }

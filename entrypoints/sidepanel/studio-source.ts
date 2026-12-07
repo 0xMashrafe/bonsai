@@ -2,7 +2,8 @@ import { applyActionResult, randomDailyTarget } from '../../lib/background-engin
 import { assertAutopilotStartAllowed, updateSettingsSafely, acceptTrimConsent } from '../../lib/settings';
 import { parseBackup } from '../../lib/backup';
 import type { ExtensionMessage, ExtensionResponse } from '../../lib/messages';
-import { queueApprovedCuts, readState, onStateChanged, buildDemoState, syncQueue, triageAccount } from '../../lib/storage';
+import { dayKey } from '../../lib/progress';
+import { queueApprovedCuts, readState, onStateChanged, buildDemoState, syncQueue, triageAccount, unqueueAccounts, undoTrimmedAccount } from '../../lib/storage';
 import type { AppState } from '../../lib/types';
 
 export interface StudioDataSource {
@@ -25,7 +26,21 @@ export function createExtensionDataSource(): StudioDataSource {
   };
 }
 
-export function createMemoryDataSource(initialState = buildDemoState(), isDemo = true) {
+export function buildStudioDemoState(now = Date.now()) {
+  const state = buildDemoState();
+  const counts = [2, 0, 6, 11, 4, 18, 0, 7, 26, 9, 12, 3, 15, 6];
+  const cleaningLog: Record<string, number> = {};
+  counts.forEach((count, index) => {
+    if (!count) return;
+    const date = new Date(now);
+    date.setHours(12, 0, 0, 0);
+    date.setDate(date.getDate() + index - 13);
+    cleaningLog[dayKey(date)] = count;
+  });
+  return { ...state, cleaningLog, totalTrimmed: 186 };
+}
+
+export function createMemoryDataSource(initialState = buildStudioDemoState(), isDemo = true) {
   let state = syncQueue(structuredClone(initialState));
   const listeners = new Set<(next: AppState) => void>();
   const emit = () => { listeners.forEach(listener => listener(state)); };
@@ -54,16 +69,20 @@ export function createMemoryDataSource(initialState = buildDemoState(), isDemo =
           timers.add(timer);
           return state;
         }
-        case 'scan:stop': return update({ ...state, scan: { ...state.scan, status: 'idle' } });
+        case 'scan:stop': return update({ ...state, scan: { ...state.scan, status: 'idle', tabId: null } });
+        case 'scan:progress': return update({ ...state, scan: { ...state.scan, found: message.found, newCount: message.newCount } });
+        case 'scan:interrupted': return update({ ...state, scan: { ...state.scan, status: 'idle', tabId: null, stopReason: message.reason === 'closed' ? 'closed' : 'navigation' } });
         case 'scan:complete': return update({ ...state, scan: { ...state.scan, status: 'complete', lastRunAt: Date.now() } });
         case 'accounts:add': return state;
+        case 'account:undo-trim': return update(undoTrimmedAccount(state, message.handle));
         case 'account:triage': return update({ ...state, accounts: state.accounts.map(account => account.handle === message.handle.toLowerCase() ? triageAccount(account, message.verdict, message.whitelisted) : account), onboarding: { ...state.onboarding, curated: true } });
         case 'accounts:bulk-triage': { const handles = new Set(message.handles.map(handle => handle.toLowerCase())); return update({ ...state, accounts: state.accounts.map(account => handles.has(account.handle) ? triageAccount(account, message.verdict) : account), onboarding: { ...state.onboarding, curated: true } }); }
         case 'accounts:verdicts': { const incoming = new Map(message.verdicts.map(item => [item.handle.toLowerCase(), item])); return update({ ...state, accounts: state.accounts.map(account => { const verdict = incoming.get(account.handle); return verdict ? { ...account, verdict: verdict.verdict, aiReason: verdict.reason } : account; }), onboarding: { ...state.onboarding, curated: true } }); }
         case 'onboarding:dismiss': return update({ ...state, onboarding: { ...state.onboarding, dismissed: true } });
         case 'trim:consent': return update(acceptTrimConsent(state));
         case 'settings:update': return update(updateSettingsSafely(state, message.settings));
-        case 'autopilot:queue': return update(queueApprovedCuts(state));
+        case 'autopilot:queue': return update(queueApprovedCuts(state, message.handles));
+        case 'accounts:unqueue': return update(unqueueAccounts(state, message.handles));
         case 'autopilot:start': {
           assertAutopilotStartAllowed(state);
           const now = Date.now();

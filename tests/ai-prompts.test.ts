@@ -30,4 +30,14 @@ describe('buildCurationPrompt', () => {
     expect(prompt).toContain('Keep musicians and close friends.');
     expect(prompt).not.toContain('apiKey');
   });
+
+  it('adds every selected taste chip and the persistent note to any preset', () => {
+    const prompt = buildCurationPrompt([account(1)], 'builders', 'Keep my sister and cut crypto threads.', ['design', 'news', 'friends']);
+    expect(prompt).toContain('Design:');
+    expect(prompt).toContain('News:');
+    expect(prompt).toContain('Friends & humor:');
+    expect(prompt).toContain('Extra notes from me: Keep my sister and cut crypto threads.');
+    expect(prompt).not.toContain('AI & research:');
+    expect(prompt).not.toContain('—');
+  });
 });

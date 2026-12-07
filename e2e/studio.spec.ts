@@ -42,6 +42,46 @@ test('hero demo uses recessed decisions and the obsidian pace switch', async ({ 
   await expect(row).toContainText('practice unfollowed', { timeout: 10_000 });
 });
 
+test('brand marks draw with real geometry and the hero metadata has a frosted surface', async ({ page }) => {
+  await page.goto('/');
+  const marks = [
+    page.getByRole('link', { name: /star on github/i }).locator('svg'),
+    page.locator('svg[aria-label="X"]').first(),
+    page.locator('svg[aria-label="verified"]').first(),
+  ];
+  for (const mark of marks) {
+    const box = await mark.evaluate(element => {
+      const svg = element as SVGSVGElement;
+      const bounds = svg.getBBox();
+      return { width: bounds.width, height: bounds.height };
+    });
+    expect(box.width).toBeGreaterThan(0);
+    expect(box.height).toBeGreaterThan(0);
+  }
+  const githubPath = await page.getByRole('link', { name: /star on github/i }).locator('svg path').first().getAttribute('d');
+  expect(githubPath).toMatch(/^M12 \.297c-6\.63/);
+  const meta = page.locator('.hero-meta');
+  await expect(meta).toContainText('no signup, no card');
+  await expect(meta).toHaveCSS('backdrop-filter', /blur/);
+});
+
+test('lenis handles anchors, reveals use transform and opacity, and reduced motion opts out', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveClass(/lenis-active/);
+  await page.getByRole('link', { name: 'how it works' }).first().click();
+  await expect(page).toHaveURL(/#how$/);
+  await expect(page.locator('#how')).toBeInViewport();
+  const transition = await page.locator('[data-reveal]').first().evaluate(element => getComputedStyle(element).transitionProperty);
+  expect(transition).toContain('opacity');
+  expect(transition).toContain('transform');
+  expect(transition).not.toContain('height');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.locator('html')).not.toHaveClass(/lenis-active/);
+  await expect(page.locator('[data-reveal]').first()).toHaveCSS('opacity', '1');
+});
+
 test('the landing makes no third-party runtime requests', async ({ page }) => {
   const external: string[] = [];
   page.on('request', request => {
@@ -91,6 +131,13 @@ test('desktop and 360px to 420px mobile have no horizontal overflow', async ({ p
     await page.goto('/studio');
     await expect(page.getByRole('tab', { name: /Review/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `studio at ${width}px`).toBe(true);
+    if (width === 360) {
+      await page.getByRole('tab', { name: /Done/ }).click();
+      const strip = page.locator('.cleaning-days');
+      await expect(strip.locator('.cleaning-day')).toHaveCount(14);
+      expect(await strip.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
     if (width === 390) {
       await page.screenshot({ path: '.qa/studio-mobile.png', fullPage: true });
       await page.goto('/');
@@ -99,17 +146,20 @@ test('desktop and 360px to 420px mobile have no horizontal overflow', async ({ p
   }
 });
 
-test('landing and studio have no serious axe violations', async ({ page }) => {
-  for (const route of ['/', '/studio']) {
-    await page.goto(route);
-    await page.waitForLoadState('networkidle');
-    await page.addScriptTag({ path: axePath });
-    const results = await page.evaluate(async () => {
-      const axe = (window as unknown as { axe: { run: () => Promise<{ violations: { id: string; impact: string | null; description: string; nodes: unknown[] }[] }> } }).axe;
-      return axe.run();
-    });
-    const serious = results.violations.filter(item => ['serious', 'critical'].includes(item.impact ?? ''));
-    expect(serious.length, `${route}: ${JSON.stringify(serious.map(item => ({ id: item.id, nodes: item.nodes })))}`).toBe(0);
+test('landing and studio have no serious axe violations on desktop or mobile', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+    for (const route of ['/', '/studio']) {
+      await page.goto(route);
+      await page.waitForLoadState('networkidle');
+      await page.addScriptTag({ path: axePath });
+      const results = await page.evaluate(async () => {
+        const axe = (window as unknown as { axe: { run: () => Promise<{ violations: { id: string; impact: string | null; description: string; nodes: unknown[] }[] }> } }).axe;
+        return axe.run();
+      });
+      const serious = results.violations.filter(item => ['serious', 'critical'].includes(item.impact ?? ''));
+      expect(serious.length, `${route} at ${width}: ${JSON.stringify(serious.map(item => ({ id: item.id, nodes: item.nodes })))}`).toBe(0);
+    }
   }
 });
 

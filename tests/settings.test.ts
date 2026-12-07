@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptTrimConsent, assertAutopilotStartAllowed, updateSettingsSafely } from '../lib/settings';
+import { acceptTrimConsent, assertAutopilotStartAllowed, normalizePaceLimits, updateSettingsSafely } from '../lib/settings';
 import { DEFAULT_STATE } from './fixtures';
 
 describe('settings and first trim consent', () => {
@@ -44,6 +44,17 @@ describe('settings and first trim consent', () => {
 
     const changedCap = updateSettingsSafely(current, { ...current.settings, hourlyCap: 4 });
     expect(changedCap.autopilot.status).toBe('paused');
+  });
+
+  it('caps custom pace, keeps daily above hourly, and pauses when limits rise', () => {
+    const current = structuredClone(DEFAULT_STATE);
+    current.autopilot = { ...current.autopilot, status: 'running', queue: ['builder'], nextActionAt: 123456 };
+    const next = updateSettingsSafely(current, { ...current.settings, preset: 'custom', hourlyCap: 99, dailyTarget: 5 });
+    expect(next.settings.hourlyCap).toBe(20);
+    expect(next.settings.dailyTarget).toBe(20);
+    expect(next.autopilot.status).toBe('paused');
+    expect(next.autopilot.nextActionAt).toBeNull();
+    expect(normalizePaceLimits(10, 40)).toEqual({ hourlyCap: 10, dailyTarget: 40 });
   });
 
   it('does not pause for AI-only changes and rejects invalid limits', () => {

@@ -1,5 +1,7 @@
 import type { AppState, BonsaiBackup, HistoryEntry } from './types';
 import { hydrateState } from './storage';
+import { normalizePaceLimits } from './settings';
+import { cleaningLogTotal, dayKey, sanitizeCleaningLog } from './progress';
 
 export function createBackup(state: AppState, options: { includeApiKey?: boolean } = {}): string {
   const clone = structuredClone(state);
@@ -43,9 +45,15 @@ export function sanitizeRestoredState(input: AppState, now = Date.now()): AppSta
   const allowed = new Set(state.accounts.filter(account => account.verdict === 'cut' && account.status === 'queued' && !account.whitelisted && !account.followsYou).map(account => account.handle));
   const queue = [...new Set(state.autopilot.queue.filter(handle => allowed.has(handle)))];
   const locked = typeof state.autopilot.lockedUntil === 'number' && state.autopilot.lockedUntil > now;
+  const limits = normalizePaceLimits(state.settings.hourlyCap, state.settings.dailyTarget);
+  const cleaningLog = sanitizeCleaningLog(state.cleaningLog, dayKey(new Date(now)));
+  const realHistory = state.history.filter(entry => entry.action === 'unfollowed' && !entry.dryRun && !entry.undoneAt).length;
+  const totalTrimmed = Math.max(0, Math.floor(Number.isFinite(state.totalTrimmed) ? state.totalTrimmed : 0), realHistory, cleaningLogTotal(cleaningLog));
   return {
     ...state,
-    settings: { ...state.settings, simulationMode: true, trimConsentAccepted: false },
+    cleaningLog,
+    totalTrimmed,
+    settings: { ...state.settings, ...limits, simulationMode: true, trimConsentAccepted: false },
     onboarding: { ...state.onboarding, practiced: false },
     autopilot: {
       ...state.autopilot,

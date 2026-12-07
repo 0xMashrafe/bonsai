@@ -1,31 +1,38 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight, ArrowUpRight, Check, ChevronDown, Clipboard, Copy, Download, FileDown,
+  ArrowRight, ArrowUpRight, Check, Clipboard, Copy, Download, FileDown,
   LoaderCircle, LockKeyhole, Play, CirclePause, ScanSearch, Search, Settings2, ShieldCheck,
   Sparkles, Upload, X,
 } from 'lucide-react';
-import { buildCurationPrompt } from '../../lib/ai-prompts';
+import { getAccountSignals, needsYourEye, SIGNAL_LABELS, type AccountSignal } from '../../lib/account-signals';
+import { buildCurationPrompt, TASTE_CHIPS } from '../../lib/ai-prompts';
 import { createBackup, historyToCsv } from '../../lib/backup';
 import { copyText } from '../../lib/clipboard';
 import { extractAIVerdicts } from '../../lib/json-extractor';
 import { isFollowingUrl } from '../../lib/page-utils';
+import { paceEta } from '../../lib/pace';
+import { dayKey, getProgressSummary } from '../../lib/progress';
 import { loadSoundPreference, playActionClick, setSoundMuted } from '../../lib/sound';
-import type { AISettings, Account, AppState, ExtensionTab, SafetyPreset, TastePreset } from '../../lib/types';
+import type { AISettings, Account, AppState, ExtensionTab, SafetyPreset, TasteInterest } from '../../lib/types';
 import { AccountCard } from './components/AccountCard';
 import { BonsaiMark, Wordmark } from './components/Brand';
+import { CleaningLog } from './components/CleaningLog';
+import { ProgressStrip } from './components/ProgressStrip';
 import { ProviderPanel } from './components/ProviderPanel';
 import { EmptyGlyph, IconButton, ProgressBar, SegButton, Segmented, Sheet, Switch } from './components/ui';
 import { createExtensionDataSource, createMemoryDataSource, type StudioDataSource } from './studio-source';
 
-type Filter = 'to_review' | 'kept' | 'locked';
+type Filter = 'to_review' | 'kept' | 'locked' | 'needs-eye' | AccountSignal;
 type SheetName = 'consent' | 'pace' | 'settings' | null;
 type Toast = { message: string; tone: 'success' | 'warning' | 'neutral'; undo?: () => void };
 
 const PACE = {
   safe: { label: 'Safe', perDay: 40, hourly: 9, preset: 'balanced' as SafetyPreset },
   gentle: { label: 'Extra Gentle', perDay: 25, hourly: 6, preset: 'ultra-safe' as SafetyPreset },
+  custom: { label: 'Custom', perDay: 40, hourly: 10, preset: 'custom' as SafetyPreset },
 } as const;
 type Pace = keyof typeof PACE;
+const SIGNALS: AccountSignal[] = ['follow-for-follow', 'zero-posts', 'no-bio', 'default-avatar'];
 const millis = (seconds: number) => `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
 
 function download(contents: string, filename: string, type: string) {
@@ -53,13 +60,17 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   const [aiText, setAiText] = useState('');
   const [aiErrors, setAiErrors] = useState<string[]>([]);
   const [now, setNow] = useState(Date.now());
+  const [customHourly, setCustomHourly] = useState(10);
+  const [customDaily, setCustomDaily] = useState(40);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [noteDraft, setNoteDraft] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const notify = useCallback((message: string, tone: Toast['tone'] = 'neutral', undo?: () => void) => {
+  const notify = useCallback((message: string, tone: Toast['tone'] = 'neutral', undo?: () => void, duration = 4200) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast({ message, tone, undo });
-    toastTimer.current = setTimeout(() => setToast(null), 4200);
+    toastTimer.current = setTimeout(() => setToast(null), duration);
   }, []);
 
   useEffect(() => {
@@ -72,6 +83,22 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   }, [source]);
 
   useEffect(() => { void loadSoundPreference().then(muted => setSoundOn(!muted)); }, []);
+  useEffect(() => { if (!state) return; setNoteDraft(state.settings.ai.customRules); }, [state?.settings.ai.customRules]);
+  useEffect(() => {
+    if (!state || state.settings.preset !== 'custom') return;
+    setCustomHourly(state.settings.hourlyCap);
+    setCustomDaily(state.settings.dailyTarget);
+  }, [state?.settings.preset, state?.settings.hourlyCap, state?.settings.dailyTarget]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (event.key !== '/' || target?.matches('input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault();
+      setSearchOpen(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   useEffect(() => { if (!toast) return; return () => { if (toastTimer.current) clearTimeout(toastTimer.current); }; }, [toast]);
   useEffect(() => {
     if (!state?.autopilot.status || state.autopilot.status !== 'running') return;
@@ -116,16 +143,31 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   const locked = state.accounts.filter(account => account.followsYou || account.whitelisted);
   const mutuals = state.accounts.filter(account => account.followsYou).length;
   const running = state.autopilot.status === 'running';
+  const scanning = state.scan.status === 'scanning';
   const lockedOut = state.autopilot.lockedUntil !== null && state.autopilot.lockedUntil > now;
-  const pace: Pace = state.settings.preset === 'ultra-safe' ? 'gentle' : 'safe';
+  const pace: Pace = state.settings.preset === 'ultra-safe' ? 'gentle' : state.settings.preset === 'custom' ? 'custom' : 'safe';
   const nextAccount = state.accounts.find(account => account.handle === queued[0]?.handle);
   const suggestions = review.filter(account => account.verdict === 'cut' && Boolean(account.aiReason));
+  const safeSuggestions = suggestions.filter(account => !needsYourEye(account) && !account.followsYou && !account.whitelisted);
   const pctToday = state.autopilot.dailyTarget ? Math.min(100, state.autopilot.actionsToday / state.autopilot.dailyTarget * 100) : 0;
   const secondsToNext = state.autopilot.nextActionAt ? Math.max(0, Math.ceil((state.autopilot.nextActionAt - now) / 1000)) : 0;
+  const eta = paceEta({ queueLength: queued.length, hourlyCap: state.settings.hourlyCap, dailyTarget: state.autopilot.dailyTarget || state.settings.dailyTarget, actionsToday: state.autopilot.actionsToday });
+  const interests = state.settings.ai.interests ?? [];
+  const signalCounts = Object.fromEntries(SIGNALS.map(signal => [signal, review.filter(account => getAccountSignals(account).includes(signal)).length])) as Record<AccountSignal, number>;
+  const needsEyeCount = review.filter(needsYourEye).length;
+  const filterOptions: { id: Filter; label: string; count: number }[] = [
+    { id: 'to_review', label: 'To review', count: review.length },
+    { id: 'kept', label: 'Kept', count: kept.length },
+    { id: 'locked', label: 'Locked', count: locked.length },
+    ...(needsEyeCount ? [{ id: 'needs-eye' as Filter, label: 'Needs your eye', count: needsEyeCount }] : []),
+    ...SIGNALS.filter(signal => signalCounts[signal] > 0).map(signal => ({ id: signal as Filter, label: SIGNAL_LABELS[signal], count: signalCounts[signal] })),
+  ];
+  const activeFilter = filterOptions.some(option => option.id === filter) ? filter : 'to_review';
 
   const query = search.trim().toLowerCase();
   const matches = (account: Account) => !query || `${account.handle} ${account.displayName} ${account.bio} ${account.aiReason ?? ''}`.toLowerCase().includes(query);
-  const reviewList = (filter === 'kept' ? kept : filter === 'locked' ? locked : review).filter(matches);
+  const flagged = (account: Account) => activeFilter === 'needs-eye' ? needsYourEye(account) : SIGNALS.includes(activeFilter as AccountSignal) ? getAccountSignals(account).includes(activeFilter as AccountSignal) : true;
+  const reviewList = (activeFilter === 'kept' ? kept : activeFilter === 'locked' ? locked : activeFilter === 'to_review' ? review : review.filter(flagged)).filter(matches);
   const activeList = tab === 'review' ? reviewList : (tab === 'queue' ? queued : done).filter(matches);
 
   const triage = async (account: Account, patch: { verdict?: Account['verdict']; whitelisted?: boolean }, message: string) => {
@@ -135,6 +177,11 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   };
   const restore = async (account: Account) => {
     playActionClick();
+    if (account.status === 'done') {
+      const next = await send({ type: 'account:undo-trim', handle: account.handle });
+      if (next) notify(`Undid @${account.handle}. Your cleaning log is updated.`, 'neutral');
+      return;
+    }
     await send({ type: 'account:triage', handle: account.handle, verdict: 'unscored', whitelisted: false });
     notify(`Moved @${account.handle} back to Review.`, 'neutral');
   };
@@ -147,8 +194,14 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
     await send({ type: 'following:open' });
     if (source.isDemo) setOnFollowing(true);
   };
+  const stopScanNow = async () => {
+    playActionClick();
+    const next = await send({ type: 'scan:stop' });
+    if (next) notify('Scan stopped. Your list is still here.', 'neutral');
+  };
   const scanMore = () => {
     playActionClick();
+    if (scanning) { void stopScanNow(); return; }
     if (onFollowing) void scan();
     else void openFollowing();
   };
@@ -157,9 +210,29 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   const changePace = (next: Pace) => {
     playActionClick();
     const config = PACE[next];
+    if (next === 'custom') { void saveCustomPace(); return; }
     void saveSettings({ preset: config.preset, hourlyCap: config.hourly, dailyTarget: config.perDay }).then(result => {
       if (result?.autopilot.status !== 'running') notify(`${config.label} pace saved.`, 'success');
     });
+  };
+  const saveCustomPace = () => {
+    const hourly = Math.min(20, Math.max(2, Math.round(customHourly) || 10));
+    const daily = Math.min(100, Math.max(10, Math.round(customDaily) || 40, hourly));
+    setCustomHourly(hourly);
+    setCustomDaily(daily);
+    return saveSettings({ preset: 'custom', hourlyCap: hourly, dailyTarget: daily }).then(result => {
+      if (result?.autopilot.status !== 'running') notify('Custom pace saved.', 'success');
+      return result;
+    });
+  };
+  const toggleTaste = (id: TasteInterest) => {
+    playActionClick();
+    const next = interests.includes(id) ? interests.filter(item => item !== id) : [...interests, id];
+    void saveSettings({ ai: { ...state.settings.ai, interests: next } });
+  };
+  const saveTasteNote = () => {
+    if (noteDraft === state.settings.ai.customRules) return;
+    void saveSettings({ ai: { ...state.settings.ai, customRules: noteDraft } });
   };
   const toggleSound = async () => {
     const next = !soundOn;
@@ -168,21 +241,23 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
     if (next) playActionClick();
   };
 
+  const beginTrim = async () => {
+    if (scanning) await send({ type: 'scan:stop' });
+    const next = await send({ type: 'autopilot:start' });
+    if (next) notify(state.settings.simulationMode ? 'Practice trim started. Nothing real will happen.' : 'Trimming slowly. You can pause any time.', 'success');
+  };
   const startTrim = () => {
     playActionClick();
     if (!queued.length) return notify('Cut someone in Review first.', 'neutral');
     if (lockedOut) return notify('The safety pause is still active. Look over the warning before starting again.', 'warning');
     if (!state.settings.simulationMode && !state.settings.trimConsentAccepted) { setSheet('consent'); return; }
-    void send({ type: 'autopilot:start' }).then(next => {
-      if (next) notify(state.settings.simulationMode ? 'Practice trim started. Nothing real will happen.' : 'Trimming slowly. You can pause any time.', 'success');
-    });
+    void beginTrim();
   };
   const acceptConsent = async () => {
     playActionClick();
     await send({ type: 'trim:consent' });
     setSheet(null);
-    const next = await send({ type: 'autopilot:start' });
-    if (next) notify('Trimming slowly. You can pause any time.', 'success');
+    await beginTrim();
   };
   const pauseTrim = async () => {
     playActionClick();
@@ -193,7 +268,7 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   const copyForAi = async () => {
     if (!review.length) return notify('Nothing is waiting for review.', 'neutral');
     try {
-      await copyText(buildCurationPrompt(review, state.settings.ai.preset, state.settings.ai.customRules));
+      await copyText(buildCurationPrompt(review, state.settings.ai.preset, noteDraft, interests));
       setAiStep(2);
       setAiErrors([]);
       notify(`Copied ${Math.min(50, review.length)} profiles. Paste them into your AI.`, 'success');
@@ -214,10 +289,16 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   };
   const approveSuggestions = async () => {
     playActionClick();
-    const count = suggestions.length;
-    await send({ type: 'autopilot:queue' });
+    const handles = safeSuggestions.map(account => account.handle);
+    if (!handles.length) return notify('Those suggestions need a closer look first.', 'neutral');
+    const count = handles.length;
+    const next = await send({ type: 'autopilot:queue', handles });
+    if (!next) return;
     setTab('queue');
-    notify(`Moved ${count} accounts to Queue.`, 'success');
+    notify(`Moved ${count} ${count === 1 ? 'account' : 'accounts'} to Queue.`, 'success', () => {
+      void send({ type: 'accounts:unqueue', handles });
+      setTab('review');
+    }, 4000);
   };
   const importBackup = async (file: File) => {
     try {
@@ -229,7 +310,10 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
     if (fileInput.current) fileInput.current.value = '';
   };
 
-  const scanLabel = state.scan.status === 'scanning' ? 'Scanning' : state.accounts.length ? 'Scan more' : 'Scan my following';
+  const progress = getProgressSummary(state, dayKey(new Date()));
+  const reviewMomentum = progress.totalScanned ? (progress.totalScanned - review.length) / progress.totalScanned * 100 : 0;
+  const scanLabel = scanning ? `Stop scan · ${state.scan.found} found` : state.accounts.length ? 'Scan more' : 'Scan my following';
+  const customWarning = customHourly > 12 || customDaily > 50;
   const sheetTitle = sheet === 'consent' ? 'Trimming starts slowly' : sheet === 'pace' ? "Today's pace" : 'Settings';
 
   return <div className="studio-shell">
@@ -240,11 +324,13 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
       </div>
     </header>
 
+    <ProgressStrip summary={progress} doneCount={done.length} toReviewCount={review.length} />
+
     <div className="studio-status">
       <span className="status-count"><ScanSearch size={12} />{Math.max(0, state.accounts.length - mutuals)} scanned</span>
       <span className="status-mutuals"><LockKeyhole size={12} />{mutuals} mutuals locked</span>
-      <button type="button" className="scan-more" disabled={busy || state.scan.status === 'scanning'} onClick={scanMore}>
-        {state.scan.status === 'scanning' ? <LoaderCircle size={12} className="spin" /> : <ScanSearch size={12} />}{scanLabel}
+      <button type="button" className="scan-more" disabled={busy && !scanning} onClick={scanMore}>
+        {scanning ? <LoaderCircle size={12} className="spin" /> : <ScanSearch size={12} />}{scanLabel}
       </button>
     </div>
 
@@ -258,32 +344,46 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
 
     <div id={`${tab}-panel`} className={`studio-content ${queued.length || running ? 'has-dock' : ''}`} role="tabpanel">
       {state.scan.error && <div className="inline-alert danger" role="alert">Scan stopped: {state.scan.error}</div>}
-      {state.scan.status === 'scanning' && <div className="scan-progress"><span><LoaderCircle size={13} className="spin" />Looking through profiles already on this page...</span><ProgressBar value={Math.min(92, Math.max(8, state.accounts.length))} label="Scan progress" /></div>}
+      {scanning && <div className="scan-progress"><span><LoaderCircle size={13} className="spin" />Looking through profiles already on this page. {state.scan.newCount} new, {state.scan.found} found.</span><ProgressBar value={Math.min(96, Math.max(6, state.scan.newCount * 2))} label="Scan progress" /></div>}
       {lockedOut && <div className="inline-alert danger" role="alert"><ShieldCheck size={14} /><span>{state.autopilot.lockReason || 'X slowed down, so Bonsai stopped.'} The safety pause lasts 24 hours.</span></div>}
 
       {tab === 'review' && <>
-        <div className="filter-row">
-          {([['to_review', `To review ${review.length}`], ['kept', `Kept ${kept.length}`], ['locked', `Locked ${locked.length}`]] as const).map(([id, label]) => (
-            <button key={id} type="button" className={`filter-chip ${filter === id ? 'is-on' : ''}`} aria-pressed={filter === id} onClick={() => { playActionClick(); setFilter(id); }}>{label}</button>
-          ))}
+        <div className="filter-header">
+          <div className="filter-row">
+            {filterOptions.map(option => (
+              <button key={option.id} type="button" className={`filter-chip ${activeFilter === option.id ? 'is-on' : ''}`} aria-pressed={activeFilter === option.id} onClick={() => { playActionClick(); setFilter(option.id); }}>{option.label} {option.count}</button>
+            ))}
+            <button type="button" className={`filter-chip filter-search-toggle ${searchOpen ? 'is-on' : ''}`} aria-label="Search profiles" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}><Search size={12} /></button>
+          </div>
+          {review.length > 0 && <div className="review-hairline" aria-hidden><span style={{ width: `${reviewMomentum}%` }} /></div>}
         </div>
-        {filter === 'to_review' && review.length > 0 && <AiSortCard
+        {searchOpen && <div className="search-field"><Search size={13} /><input autoFocus aria-label="Search profiles" placeholder="Search profiles" value={search} onChange={event => setSearch(event.target.value)} /><button type="button" className="text-button" onClick={() => { setSearch(''); setSearchOpen(false); }}><X size={12} />Clear</button></div>}
+        <section className="taste-strip" aria-label="Taste chips">
+          <div className="taste-chip-row">
+            {TASTE_CHIPS.map(chip => <button key={chip.id} type="button" className={`taste-chip ${interests.includes(chip.id) ? 'is-on' : ''}`} aria-pressed={interests.includes(chip.id)} onClick={() => toggleTaste(chip.id)}>{chip.label}</button>)}
+          </div>
+          <label className="taste-note-label" htmlFor="taste-note">Anything specific to keep or cut?</label>
+          <input id="taste-note" className="text-input taste-note" placeholder="Keep close friends, cut crypto threads..." value={noteDraft} onChange={event => setNoteDraft(event.target.value)} onBlur={saveTasteNote} />
+        </section>
+        {activeFilter === 'to_review' && review.length > 0 && <AiSortCard
           step={aiStep}
           text={aiText}
           errors={aiErrors}
           count={review.length}
-          suggestions={suggestions.length}
+          suggestions={safeSuggestions.length}
+          allSuggestions={suggestions.length}
           onCopy={() => void copyForAi()}
           onText={setAiText}
           onApply={() => void applyAiReply()}
           onApprove={() => void approveSuggestions()}
         />}
-        <div className="search-field"><Search size={13} /><input aria-label="Search profiles" placeholder="Search profiles" value={search} onChange={event => setSearch(event.target.value)} /></div>
       </>}
 
-      {tab === 'review' && filter === 'to_review' && !state.accounts.length ? (
+      {tab === 'done' && <CleaningLog summary={progress} />}
+
+      {tab === 'review' && activeFilter === 'to_review' && !state.accounts.length ? (
         <EmptyGarden onFollowing={onFollowing} onOpenFollowing={() => void openFollowing()} onScan={() => void scan()} busy={busy} />
-      ) : tab === 'review' && filter === 'to_review' && !review.length ? (
+      ) : tab === 'review' && activeFilter === 'to_review' && !review.length ? (
         <div className="empty-state"><EmptyGlyph /><h3>All caught up.</h3><p>{kept.length} kept, {queued.length} trimming slowly, {done.length} done.</p><button type="button" className="button button-secondary" onClick={scanMore}>Scan more</button></div>
       ) : activeList.length === 0 ? (
         <div className="empty-state"><EmptyGlyph /><h3>{query ? 'No matching profiles' : tab === 'queue' ? 'Nothing waiting.' : tab === 'done' ? 'Nothing trimmed yet.' : 'Nothing here yet.'}</h3><p>{query ? 'Try another search.' : tab === 'queue' ? 'Cut someone in Review to queue them.' : tab === 'done' ? 'Finished trims will stay here so you can find them again.' : 'Run a scan first.'}</p>{tab === 'queue' && <button type="button" className="button button-secondary" onClick={() => setTab('review')}>Back to Review</button>}</div>
@@ -314,9 +414,9 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
           <span className="pulse-dot" />
           <span className="dock-copy">
             <strong>Trimming @{nextAccount?.handle ?? 'next'}</strong>
-            <span>{state.autopilot.actionsToday}/{state.autopilot.dailyTarget} today · Next in {millis(secondsToNext)}</span>
+            <span>{state.autopilot.actionsToday}/{state.autopilot.dailyTarget} today · Next in {millis(secondsToNext)} · {eta}</span>
           </span>
-        </span> : <span className="dock-copy"><strong>{queued.length} {queued.length === 1 ? 'account' : 'accounts'} ready to trim</strong><span>{PACE[pace].label} pace · about {PACE[pace].perDay}/day</span></span>}
+        </span> : <span className="dock-copy"><strong>{queued.length} {queued.length === 1 ? 'account' : 'accounts'} ready to trim</strong><span>{PACE[pace].label} pace · {eta}</span></span>}
       </button>
       {running
         ? <button type="button" className="dock-button secondary" onClick={() => void pauseTrim()}><CirclePause size={13} />Pause</button>
@@ -337,9 +437,14 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
         <div className="pace-summary"><span>{state.autopilot.actionsToday} of about {state.autopilot.dailyTarget} today</span><span>{queued.length} queued</span></div>
         <ProgressBar value={pctToday} label="Daily limit used" />
         <Segmented className="pace-segments" label="Trimming pace">
-          {(Object.keys(PACE) as Pace[]).map(id => <SegButton key={id} active={pace === id} onClick={() => changePace(id)}>{PACE[id].label} · {PACE[id].perDay}/day</SegButton>)}
+          {(Object.keys(PACE) as Pace[]).map(id => <SegButton key={id} active={pace === id} onClick={() => changePace(id)}>{PACE[id].label} · {id === 'custom' ? state.settings.dailyTarget : PACE[id].perDay}/day</SegButton>)}
         </Segmented>
-        <p className="settings-note">{pace === 'safe' ? 'About 8 to 10 an hour' : 'About 5 to 6 an hour'}, with random breaks.</p>
+        {pace === 'custom' && <div className="custom-pace">
+          <label>Each hour<input aria-label="Each hour" type="number" min={2} max={20} value={customHourly} onChange={event => setCustomHourly(Number(event.target.value))} onBlur={() => void saveCustomPace()} /></label>
+          <label>Each day<input aria-label="Each day" type="number" min={Math.max(10, customHourly)} max={100} value={customDaily} onChange={event => setCustomDaily(Number(event.target.value))} onBlur={() => void saveCustomPace()} /></label>
+        </div>}
+        {customWarning && <p className="inline-alert warning" role="status"><ShieldCheck size={13} />X may notice a faster pace. Slower is safer.</p>}
+        <p className="settings-note">{pace === 'custom' ? `Up to ${customHourly} an hour and ${customDaily} a day, with random breaks.` : pace === 'safe' ? 'About 8 to 10 an hour' : 'About 5 to 6 an hour'}, with random breaks.</p>
       </>}
       {sheet === 'settings' && <>
         <section className="settings-section">
@@ -348,8 +453,13 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
           <label className="setting-row"><span><strong>Sounds</strong><small>A soft tick when you make a choice.</small></span><Switch label="Sounds" checked={soundOn} onChange={() => void toggleSound()} /></label>
           <div className="field-label">Pace</div>
           <Segmented className="pace-segments" label="Trimming pace">
-            {(Object.keys(PACE) as Pace[]).map(id => <SegButton key={id} active={pace === id} onClick={() => changePace(id)}>{PACE[id].label} · {PACE[id].perDay}/day</SegButton>)}
+            {(Object.keys(PACE) as Pace[]).map(id => <SegButton key={id} active={pace === id} onClick={() => changePace(id)}>{PACE[id].label} · {id === 'custom' ? state.settings.dailyTarget : PACE[id].perDay}/day</SegButton>)}
           </Segmented>
+          {pace === 'custom' && <div className="custom-pace">
+            <label>Each hour<input aria-label="Each hour" type="number" min={2} max={20} value={customHourly} onChange={event => setCustomHourly(Number(event.target.value))} onBlur={() => void saveCustomPace()} /></label>
+            <label>Each day<input aria-label="Each day" type="number" min={Math.max(10, customHourly)} max={100} value={customDaily} onChange={event => setCustomDaily(Number(event.target.value))} onBlur={() => void saveCustomPace()} /></label>
+          </div>}
+          {customWarning && <p className="inline-alert warning" role="status"><ShieldCheck size={13} />X may notice a faster pace. Slower is safer.</p>}
           <div className="active-hours">
             <label>From<input aria-label="Active hours start" type="time" value={state.settings.activeStart} onChange={event => void saveSettings({ activeStart: event.target.value })} /></label>
             <span>to</span>
@@ -359,25 +469,24 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
 
         <section className="settings-section">
           <div className="settings-section-head"><Sparkles size={15} /><h4>My taste</h4></div>
-          <label className="field-label" htmlFor="taste">What I want to keep</label>
-          <div className="select-wrap">
-            <select id="taste" value={state.settings.ai.preset} onChange={event => void saveSettings({ ai: { ...state.settings.ai, preset: event.target.value as TastePreset } })}>
-              <option value="ai-research">AI and research</option>
-              <option value="builders">Builders and founders</option>
-              <option value="custom">My own rules</option>
-            </select>
-            <ChevronDown size={13} />
+          <div className="field-label">What I want to keep</div>
+          <div className="taste-chip-row">
+            {TASTE_CHIPS.map(chip => <button key={chip.id} type="button" className={`taste-chip ${interests.includes(chip.id) ? 'is-on' : ''}`} aria-pressed={interests.includes(chip.id)} onClick={() => toggleTaste(chip.id)}>{chip.label}</button>)}
           </div>
-          {state.settings.ai.preset === 'custom' && <textarea className="text-input custom-rules" aria-label="My taste rules" placeholder="Keep original research, close friends, and people building tools I use..." value={state.settings.ai.customRules} onChange={event => void saveSettings({ ai: { ...state.settings.ai, customRules: event.target.value } })} />}
+          <label className="field-label" htmlFor="settings-taste-note">Anything specific to keep or cut?</label>
+          <input id="settings-taste-note" className="text-input" placeholder="Keep close friends, cut crypto threads..." value={noteDraft} onChange={event => setNoteDraft(event.target.value)} onBlur={saveTasteNote} />
         </section>
 
-        <ProviderPanel
-          settings={state.settings.ai}
-          accounts={review}
-          notify={notify}
-          onSave={async (ai: AISettings) => Boolean(await send({ type: 'settings:update', settings: { ...state.settings, ai } }))}
-          onVerdicts={async verdicts => { await send({ type: 'accounts:verdicts', verdicts }); }}
-        />
+        <details className="settings-advanced">
+          <summary>Direct AI API (optional · most people skip this)</summary>
+          <ProviderPanel
+            settings={state.settings.ai}
+            accounts={review}
+            notify={notify}
+            onSave={async (ai: AISettings) => Boolean(await send({ type: 'settings:update', settings: { ...state.settings, ai } }))}
+            onVerdicts={async verdicts => { await send({ type: 'accounts:verdicts', verdicts }); }}
+          />
+        </details>
 
         <section className="settings-section">
           <div className="settings-section-head"><Download size={15} /><h4>Your data</h4></div>
@@ -400,19 +509,23 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   </div>;
 }
 
-function AiSortCard({ step, text, errors, count, suggestions, onCopy, onText, onApply, onApprove }: {
+function AiSortCard({ step, text, errors, count, suggestions, allSuggestions, onCopy, onText, onApply, onApprove }: {
   step: 1 | 2;
   text: string;
   errors: string[];
   count: number;
   suggestions: number;
+  allSuggestions: number;
   onCopy: () => void;
   onText: (value: string) => void;
   onApply: () => void;
   onApprove: () => void;
 }) {
   if (suggestions > 0) {
-    return <div className="ai-approve"><span>{suggestions} AI {suggestions === 1 ? 'suggestion' : 'suggestions'} ready</span><button type="button" onClick={onApprove}>Approve {suggestions} {suggestions === 1 ? 'cut' : 'cuts'}</button></div>;
+    return <div className="ai-approve"><span>{suggestions} safe {suggestions === 1 ? 'cut' : 'cuts'} ready{allSuggestions > suggestions ? `, ${allSuggestions - suggestions} need a look` : ''}</span><button type="button" onClick={onApprove}>Approve {suggestions} safe {suggestions === 1 ? 'cut' : 'cuts'}</button></div>;
+  }
+  if (allSuggestions > 0) {
+    return <div className="ai-approve"><span>{allSuggestions} AI {allSuggestions === 1 ? 'suggestion' : 'suggestions'} ready. None are safe to approve without a look.</span></div>;
   }
   return <section className="ai-card">
     <div className="ai-head"><span className="ai-symbol"><Sparkles size={14} /></span><div><strong>Sort {count} accounts with your AI</strong><span>Use ChatGPT, Claude, Gemini, or any chat you like.</span></div></div>

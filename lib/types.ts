@@ -2,6 +2,7 @@ export type DataSource = 'graphql' | 'dom';
 export type Verdict = 'unscored' | 'keep' | 'cut' | 'unsure';
 export type AccountStatus = 'to_review' | 'queued' | 'done' | 'kept' | 'mutual';
 export type TastePreset = 'ai-research' | 'builders' | 'custom';
+export type TasteInterest = 'builders' | 'ai-research' | 'design' | 'founders' | 'friends' | 'news';
 export type SafetyPreset = 'ultra-safe' | 'balanced' | 'custom';
 export type AIProvider = 'openrouter' | 'openai' | 'gemini' | 'ollama';
 
@@ -30,6 +31,7 @@ export interface Account extends Omit<CapturedAccount, 'source'> {
   verdict: Verdict;
   aiReason?: string;
   whitelisted: boolean;
+  trimmedAt?: number;
 }
 
 export interface AIVerdict {
@@ -51,6 +53,7 @@ export interface AISettings {
   model: string;
   apiKey: string;
   preset: TastePreset;
+  interests: TasteInterest[];
   customRules: string;
 }
 
@@ -101,6 +104,7 @@ export interface HistoryEntry {
   timestamp: number;
   dryRun: boolean;
   detail?: string;
+  undoneAt?: number;
 }
 
 export interface OnboardingState {
@@ -111,6 +115,8 @@ export interface OnboardingState {
   practiced: boolean;
 }
 
+export type ScanStopReason = 'manual' | 'limit' | 'idle' | 'navigation' | 'trim' | 'complete' | 'closed' | null;
+
 export interface ScanState {
   status: 'idle' | 'scanning' | 'complete' | 'error';
   tabId: number | null;
@@ -118,6 +124,11 @@ export interface ScanState {
   enrichmentActive: boolean;
   staleScrolls: number;
   error: string | null;
+  sessionId: string | null;
+  found: number;
+  newCount: number;
+  startedAt: number | null;
+  stopReason: ScanStopReason;
 }
 
 export interface AppState {
@@ -129,6 +140,8 @@ export interface AppState {
   scan: ScanState;
   history: HistoryEntry[];
   activity: ActivityEntry[];
+  cleaningLog: Record<string, number>;
+  totalTrimmed: number;
   onboarding: OnboardingState;
 }
 

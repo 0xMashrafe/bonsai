@@ -91,9 +91,20 @@ describe('Bonsai launch site', () => {
     expect((safety as HTMLElement).querySelectorAll('svg')[0]?.getAttribute('aria-label')).toBe('X');
   });
 
+  it('renders four demo rows inside a desktop sized window', () => {
+    render(<Site path="/" />);
+    expect(document.querySelectorAll('[data-testid^="row-"]')).toHaveLength(4);
+    const demo = screen.getByTestId('hero-demo');
+    expect(demo.className).toContain('lg:max-w-[1120px]');
+    expect(demo.querySelector('[data-testid="demo-dither"]')).toBeTruthy();
+    for (const label of ['Safe', 'Gentle']) {
+      expect(within(demo).getByRole('button', { name: new RegExp(`^${label} `) })).toBeTruthy();
+    }
+  });
+
   it('uses the obsidian pace switch and shows the license in the footer', async () => {
     render(<Site path="/" />);
-    const gentle = screen.getByRole('button', { name: /Extra Gentle/i });
+    const gentle = screen.getByRole('button', { name: /Gentle/i });
     await userEvent.click(gentle);
     expect(gentle.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('link', { name: 'FSL-1.1-MIT' }).getAttribute('href')).toBe('https://github.com/0xMashrafe/bonsai/blob/main/LICENSE.md');

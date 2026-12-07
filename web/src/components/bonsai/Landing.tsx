@@ -32,7 +32,7 @@ function Hero() {
   }, []);
 
   return (
-    <section id="top" className="px-5 pb-24 pt-32">
+    <section id="top" className="px-5 pb-24 pt-40 sm:pt-48">
       <div ref={copy} className="mx-auto max-w-3xl text-center will-change-transform">
         <h1 className="display text-5xl sm:text-7xl">
           <span className="block whitespace-nowrap text-[#FAFAFA]">clean up your{' '}
@@ -43,7 +43,7 @@ function Hero() {
           <span className="block sm:whitespace-nowrap">use <AiPill name="ChatGPT" />, <AiPill name="Claude" />, or <AiPill name="Gemini" /> to cut noise and keep signal.</span>
           <span className="block">runs slowly in your browser so your X account stays safe.</span>
         </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <div className="mt-8 flex flex-wrap justify-center gap-3" data-testid="hero-ctas">
           <TactileButton href="/download?source=hero"><Download className="h-4 w-4" /> download for chrome</TactileButton>
           <TactileButton href="/studio" variant="secondary">try live studio</TactileButton>
           <TactileButton href={GITHUB_URL} variant="secondary"><GithubMark className="h-4 w-4" /> star on github</TactileButton>

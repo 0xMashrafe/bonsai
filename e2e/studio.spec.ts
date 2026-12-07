@@ -23,10 +23,10 @@ test('landing uses the new design with a real local download and real GitHub lin
   await page.screenshot({ path: '.qa/landing-desktop.png', fullPage: true });
 });
 
-test('hero demo keeps three compact rows and recessed Keep, Cut and Lock decisions', async ({ page }) => {
+test('hero demo reads as a desktop browser window with recessed decisions', async ({ page }) => {
   await page.goto('/');
   const rows = page.locator('[data-testid^="row-"]');
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(4);
   const row = page.getByTestId('row-ai_thread_daily');
   const cut = row.getByRole('button', { name: 'Cut' });
   const lock = row.getByRole('button', { name: 'Lock' });
@@ -39,16 +39,45 @@ test('hero demo keeps three compact rows and recessed Keep, Cut and Lock decisio
   await cut.click();
   await expect(cut).toHaveAttribute('aria-pressed', 'true');
   await expect(keep).toHaveAttribute('aria-pressed', 'false');
-  const gentle = page.getByRole('button', { name: /Extra Gentle/ });
+  const gentle = page.getByRole('button', { name: /^Gentle/ });
   await gentle.click();
   await expect(gentle).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: /Start trimming/i }).click();
   await expect(row).toContainText('practice unfollowed', { timeout: 10_000 });
-
-  const frame = page.locator('[aria-label="Bonsai panel"]').locator('xpath=..');
-  const height = await frame.evaluate(element => element.getBoundingClientRect().height);
-  expect(height, 'hero demo should stay short and scannable').toBeLessThan(520);
 });
+
+for (const width of [1280, 1440]) {
+  test(`desktop hero keeps an air gap, unclipped demo controls and laptop proportions at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await expect(page.getByTestId('row-close_fren')).toBeVisible();
+
+    const geometry = await page.evaluate(() => {
+      const ctas = document.querySelector('[data-testid="hero-ctas"]')!.getBoundingClientRect();
+      const dither = document.querySelector('[data-testid="demo-dither"]')!.getBoundingClientRect();
+      const frame = document.querySelector('[data-testid="hero-demo"] > div:last-child')!.getBoundingClientRect();
+      return { ctaBottom: ctas.bottom, ditherTop: dither.top, frameWidth: frame.width, frameHeight: frame.height };
+    });
+    expect(geometry.ditherTop - geometry.ctaBottom, 'dither must sit at least 40px under the CTAs').toBeGreaterThanOrEqual(40);
+    expect(geometry.frameWidth, 'demo should read as a desktop window').toBeGreaterThanOrEqual(960);
+    expect(geometry.frameHeight, 'demo height should feel like a laptop screen').toBeGreaterThanOrEqual(440);
+    expect(geometry.frameHeight).toBeLessThanOrEqual(540);
+
+    const clipped = await page.evaluate(() => {
+      const panel = document.querySelector('[aria-label="Bonsai panel"]')!;
+      const targets = [...panel.querySelectorAll('button')];
+      return targets
+        .filter(button => button.scrollWidth > button.clientWidth + 1)
+        .map(button => button.textContent?.trim() ?? '');
+    });
+    expect(clipped, 'side panel buttons must not clip their labels').toEqual([]);
+
+    const paceLabels = await page.locator('.demo-pace-btn').allInnerTexts();
+    expect(paceLabels.map(label => label.trim())).toEqual(['Safe · 40/day', 'Gentle · 25/day']);
+    const paceClipped = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.demo-pace-btn')].filter(button => button.scrollWidth > button.clientWidth + 1).length);
+    expect(paceClipped, 'pace toggle labels must not clip').toBe(0);
+  });
+}
 
 test('every brand mark draws with real geometry from a local inline path', async ({ page }) => {
   await page.goto('/');

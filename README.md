@@ -14,7 +14,9 @@ New installs open in Live mode, but nothing can run until you read the three saf
 
 ## Privacy
 
-Profiles and decisions stay in `chrome.storage.local`. There is no Bonsai server, analytics, telemetry, account, or subscription. Optional AI provider calls go directly from your browser to the provider you choose. The extension ships its fonts locally and makes no runtime request to Google Fonts.
+Profiles and decisions stay in `chrome.storage.local`. The extension has no account, subscription, silent pings, download beacons, or automatic crash reports. Optional AI provider calls go directly from your browser to the provider you choose.
+
+The website counts anonymous downloads (version, source, time; no IP address is stored) so the project can tell whether a release is being used. The site also stores a locally muted-sound preference. If you choose **Report an issue** in the extension, the exact previewed text is sent only after you press **Send report**; handles, profile links, email addresses, and bios are removed first. Read the full [privacy policy](https://bonsai-x.vercel.app/privacy) and [terms](https://bonsai-x.vercel.app/terms). The extension ships its fonts locally and makes no runtime request to Google Fonts.
 
 ## Develop
 

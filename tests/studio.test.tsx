@@ -13,8 +13,10 @@ beforeAll(() => {
 describe('Bonsai studio', () => {
   it('keeps a real install empty until the first scan and does not invent consent', async () => {
     render(<App source={createMemoryDataSource(structuredClone(DEFAULT_STATE), false)} />);
-    expect(await screen.findByText('Your following list is still unpruned.')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /Scan my following/i }).some(button => (button as HTMLButtonElement).disabled)).toBe(true);
+    expect(await screen.findByText('keep the voices that matter.')).toBeTruthy();
+    expect(screen.getByText('quietly trim the rest.')).toBeTruthy();
+    expect(screen.getByText(/Runs only in your browser/)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /Scan my X following/i }).some(button => (button as HTMLButtonElement).disabled)).toBe(true);
     expect(screen.getByRole('tab', { name: /Review/i })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /Queue/i })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /Done/i })).toBeTruthy();
@@ -184,5 +186,74 @@ describe('Bonsai studio', () => {
     expect(cells).toHaveLength(14);
     const designedWidth = 14 * 12 + 13 * 4;
     expect(designedWidth).toBeLessThanOrEqual(360);
+  });
+
+
+  it('shows the exact report preview and sends nothing before confirmation', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<App demo />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Report an issue' }));
+    const preview = await screen.findByLabelText('Report preview');
+    expect(preview.textContent).toContain('2.1.0');
+    expect(preview.textContent).toMatch(/Chrome|Chromium/);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://bonsai-x.vercel.app/api/report');
+  });
+
+  it('reminds the user that practice mode is on', async () => {
+    const source = createMemoryDataSource();
+    render(<App source={source} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Practice mode' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(await screen.findByText('simulation')).toBeTruthy();
+  });
+
+  it('marks the newest scan batch once and clears the note on triage', async () => {
+    const base = createMemoryDataSource();
+    const loaded = await base.load();
+    let snapshot = { ...loaded, accounts: loaded.accounts.slice(0, 3) };
+    const listeners = new Set<(next: typeof snapshot) => void>();
+    const arrived = { ...loaded.accounts[3]!, status: 'to_review' as const, verdict: 'unscored' as const, aiReason: undefined };
+    let pushed = false;
+    const source = {
+      isDemo: true,
+      load: async () => snapshot,
+      subscribe: (callback: (next: typeof snapshot) => void) => { listeners.add(callback); return () => { listeners.delete(callback); }; },
+      send: async () => {
+        if (!pushed) {
+          pushed = true;
+          snapshot = { ...snapshot, accounts: [...snapshot.accounts, arrived] };
+          listeners.forEach(listener => listener(snapshot));
+        }
+        return snapshot;
+      },
+    };
+    render(<App source={source} />);
+    expect(await screen.findByText('Thibault Sottiaux')).toBeTruthy();
+    expect(screen.queryByText('+1 new')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /Scan more/i }));
+    expect(await screen.findByText('+1 new')).toBeTruthy();
+    const card = screen.getByLabelText(`${arrived.displayName}, @${arrived.handle}`);
+    expect(within(card).getByText('new')).toBeTruthy();
+    await userEvent.click(within(card).getByRole('button', { name: `Keep @${arrived.handle}` }));
+    await waitFor(() => expect(screen.queryByText('+1 new')).toBeNull());
+  });
+
+  it('gives a finished trim a relative date and a follow again link', async () => {
+    const base = createMemoryDataSource();
+    const loaded = await base.load();
+    const trimmed = { ...loaded.accounts[0]!, status: 'done' as const, trimmedAt: Date.now() - 3 * 86_400_000 };
+    const source = createMemoryDataSource({ ...loaded, accounts: [trimmed, ...loaded.accounts.slice(1)] });
+    render(<App source={source} />);
+    await userEvent.click(await screen.findByRole('tab', { name: /Done/i }));
+    const card = await screen.findByLabelText(`${trimmed.displayName}, @${trimmed.handle}`);
+    expect(within(card).getByText('unfollowed 3 days ago')).toBeTruthy();
+    await userEvent.click(within(card).getByRole('button', { name: /Undo, follow again/i }));
+    await waitFor(() => expect(source.getSnapshot().accounts.find(account => account.handle === trimmed.handle)?.status).toBe('to_review'));
   });
 });

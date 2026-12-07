@@ -1,53 +1,17 @@
-import { ArrowUp, ArrowUpRight, Download, Hourglass, Lock, ShieldAlert, FlaskConical, Undo2 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowUpRight, Download, Hourglass, Lock, ShieldAlert, FlaskConical, Undo2 } from 'lucide-react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ASCIIWake } from './dither';
-import { DitherWordmark, LivingDitherField } from './living';
+import { LivingDitherField } from './living';
 import { AiPill, BonsaiMark, BrandIcon, GithubMark, XMark } from './marks';
 import { LiveDemo } from './LiveDemo';
 import { MagneticDotGrid } from './MagneticDotGrid';
-import { playActionClick } from '../../../../lib/sound';
-import { startSmoothScroll } from '../../smooth-scroll';
+import { SiteFooter } from './SiteFooter';
+import { SiteHeader } from './SiteHeader';
+import { TactileButton } from './TactileButton';
 
 export const GITHUB_URL = 'https://github.com/0xMashrafe/bonsai';
 export const RELEASES_URL = `${GITHUB_URL}/releases`;
 export const LICENSE_URL = `${GITHUB_URL}/blob/main/LICENSE.md`;
-export const DOWNLOAD_URL = '/downloads/bonsai-chrome.zip';
-
-function Btn({ href, children, solid, download }: { href: string; children: ReactNode; solid?: boolean; download?: boolean }) {
-  return (
-    <a
-      href={href}
-      download={download || undefined}
-      onClick={() => playActionClick()}
-      className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors ${solid ? 'bg-foreground text-background hover:bg-foreground/85' : 'border border-border bg-obsidian text-foreground hover:border-white/30'}`}
-    >
-      {children}
-    </a>
-  );
-}
-
-function Nav() {
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-  return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-30 px-4">
-      <div className={`pointer-events-auto mx-auto flex w-full items-center justify-between border transition-all duration-300 ease-out ${scrolled ? 'mt-4 max-w-3xl rounded-full border-white/10 bg-[#0A0A0C]/80 px-5 py-2.5 backdrop-blur-md' : 'mt-0 max-w-7xl rounded-none border-transparent bg-transparent px-8 py-5'}`}>
-        <a href="#top" className="flex items-center gap-2 font-medium tight" aria-label="Bonsai home"><BonsaiMark className="h-5 w-5" /> bonsai</a>
-        <nav className="flex items-center gap-5 text-sm text-muted-foreground" aria-label="Main">
-          <a href="#how" className="hidden hover:text-foreground sm:inline">how it works</a>
-          <a href="#safety" className="hidden hover:text-foreground sm:inline">safety</a>
-          <a href={GITHUB_URL} className="hidden hover:text-foreground sm:inline" target="_blank" rel="noreferrer">github</a>
-          <a href={DOWNLOAD_URL} download onClick={() => playActionClick()} className="rounded-full bg-foreground px-4 py-1.5 font-medium text-background hover:bg-foreground/85">get bonsai free</a>
-        </nav>
-      </div>
-    </header>
-  );
-}
 
 function Hero() {
   const copy = useRef<HTMLDivElement>(null);
@@ -81,8 +45,9 @@ function Hero() {
           <span className="block">runs slowly in your browser so your X account stays safe.</span>
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Btn href={DOWNLOAD_URL} download solid><Download className="h-4 w-4" />download for chrome</Btn>
-          <Btn href={GITHUB_URL}><GithubMark className="h-4 w-4" />star on github</Btn>
+          <TactileButton href="/download?source=hero"><Download className="h-4 w-4" /> download for chrome</TactileButton>
+          <TactileButton href="/studio" variant="secondary">try live studio</TactileButton>
+          <TactileButton href={GITHUB_URL} variant="secondary"><GithubMark className="h-4 w-4" /> star on github</TactileButton>
         </div>
         <div className="hero-meta mx-auto mt-7 inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-white/10 bg-black/70 px-4 py-2 font-mono text-xs text-[#D4D4D8] backdrop-blur-md sm:rounded-full">
           <span>direct download</span>
@@ -177,79 +142,18 @@ function Free() {
   );
 }
 
-function Footer() {
-  const columns: [string, [string, string][]][] = [
-    ['product', [['how it works', '#how'], ['live demo', '#top'], ['download', DOWNLOAD_URL]]],
-    ['safety', [['human rhythm', '#safety'], ['practice mode', '#safety'], ['auto pause', '#safety']]],
-    ['project', [['github', GITHUB_URL], ['releases', RELEASES_URL], ['FSL-1.1-MIT', LICENSE_URL]]],
-  ];
-  return (
-    <footer id="download" data-reveal className="relative overflow-hidden border-t border-border px-5 pt-20">
-      <div className="mx-auto grid max-w-6xl gap-12 md:grid-cols-[1.2fr_1fr]">
-        <div>
-          <p className="display text-4xl sm:text-5xl"><span className="block">a calmer <XMark className="inline h-[0.78em] w-[0.78em] -translate-y-[0.06em]" /> feed.</span><span className="text-tide block">one slow unfollow at a time.</span></p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Btn href={DOWNLOAD_URL} download solid><Download className="h-4 w-4" />download bonsai</Btn>
-            <Btn href={GITHUB_URL}><GithubMark className="h-4 w-4" />view on github</Btn>
-          </div>
-          <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-1 font-mono text-xs text-muted-foreground hover:text-keep">all releases <ArrowUpRight className="h-3 w-3" /></a>
-        </div>
-        <div className="grid grid-cols-3 gap-6">
-          {columns.map(([heading, links]) => (
-            <div key={heading}>
-              <h4 className="text-sm text-muted-foreground">{heading}</h4>
-              <ul className="mt-4 space-y-2.5 text-sm text-foreground/85">
-                {links.map(([label, href]) => <li key={label}><a href={href} className="hover:text-keep" target={href.startsWith('http') ? '_blank' : undefined} rel={href.startsWith('http') ? 'noreferrer' : undefined}>{label}</a></li>)}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="mx-auto mt-16 flex max-w-6xl flex-col gap-3 border-t border-border py-6 text-xs text-muted-foreground md:flex-row md:items-center md:justify-between">
-        <span>© 2026 Bonsai · FSL-1.1-MIT</span>
-        <span className="md:text-center">X, ChatGPT, Claude, and Gemini belong to their makers. Bonsai is independent.</span>
-        <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="inline-flex items-center gap-1.5 self-start hover:text-foreground md:self-auto">back to top <ArrowUp className="h-3.5 w-3.5" /></button>
-      </div>
-      <DitherWordmark word="bonsai" className="mx-auto mt-6 h-[30vw] max-h-[420px] min-h-[140px] max-w-7xl" />
-      <div className="absolute bottom-5 left-5 hidden items-center gap-2 rounded-full border border-border bg-obsidian/80 px-3 py-1.5 font-mono text-[11px] text-muted-foreground backdrop-blur-md sm:flex">
-        <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-keep opacity-60" /><span className="relative h-2 w-2 rounded-full bg-keep" /></span>
-        safe pace · ~40/day
-      </div>
-    </footer>
-  );
-}
-
 export function Landing() {
-  useEffect(() => {
-    const stop = startSmoothScroll();
-    const elements = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'));
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
-      elements.forEach(element => element.classList.add('is-visible'));
-      return stop;
-    }
-    const observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
-    elements.forEach(element => observer.observe(element));
-    return () => { observer.disconnect(); stop(); };
-  }, []);
-
   return (
-    <div className="min-h-screen overflow-x-hidden text-foreground">
+    <div data-page="home" className="min-h-screen overflow-x-hidden bg-black text-foreground">
       <MagneticDotGrid />
-      <Nav />
+      <SiteHeader />
       <div className="relative z-10">
         <Hero />
         <WorksWith />
         <HowItWorks />
         <Safety />
         <Free />
-        <Footer />
+        <SiteFooter />
       </div>
     </div>
   );

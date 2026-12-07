@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 test('landing uses the new design with a real local download and real GitHub links', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: /clean up your/i })).toBeVisible();
-  await expect(page.getByRole('link', { name: /download for chrome/i }).first()).toHaveAttribute('href', '/downloads/bonsai-chrome.zip');
+  await expect(page.getByRole('link', { name: /download for chrome/i }).first()).toHaveAttribute('href', '/download?source=hero');
   await expect(page.getByRole('link', { name: /star on github/i })).toHaveAttribute('href', 'https://github.com/0xMashrafe/bonsai');
   await expect(page.getByRole('link', { name: /release notes on github/i })).toHaveAttribute('href', 'https://github.com/0xMashrafe/bonsai/releases');
   await expect(page.getByRole('link', { name: 'FSL-1.1-MIT' })).toHaveAttribute('href', 'https://github.com/0xMashrafe/bonsai/blob/main/LICENSE.md');
@@ -93,6 +93,28 @@ test('the landing makes no third-party runtime requests', async ({ page }) => {
   expect(external).toEqual([]);
 });
 
+test('studio opens in the same tab from the site and has a back link', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'studio', exact: true }).click();
+  await expect(page).toHaveURL(/\/studio$/);
+  await expect(page.getByRole('link', { name: /back to bonsai/i })).toHaveAttribute('href', '/');
+  await expect(page.getByRole('tab', { name: /Review/ })).toBeVisible();
+});
+
+test('download, terms, and privacy pages render their real static content', async ({ page }) => {
+  await page.goto('/download');
+  await expect(page.getByRole('heading', { level: 1, name: /get Bonsai/i })).toBeVisible();
+  await expect(page.getByText('install in three quiet steps')).toBeVisible();
+  await expect(page.getByText(/questions people actually ask/i)).toBeVisible();
+  const download = page.getByRole('link', { name: /Download Bonsai v2.1.0/i });
+  await expect(download).toHaveAttribute('href', '/downloads/bonsai-chrome.zip');
+  await page.goto('/terms');
+  await expect(page.getByRole('heading', { level: 1, name: 'Terms of Use' })).toBeVisible();
+  await page.goto('/privacy');
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Cookies and local storage/i })).toBeVisible();
+});
+
 test('studio gates the first real trim and supports Keep, Cut and Settings', async ({ page }) => {
   await page.goto('/studio');
   await expect(page.getByRole('tab', { name: /Review/ })).toBeVisible();
@@ -131,7 +153,12 @@ test('desktop and 360px to 420px mobile have no horizontal overflow', async ({ p
     await page.goto('/studio');
     await expect(page.getByRole('tab', { name: /Review/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `studio at ${width}px`).toBe(true);
+    for (const route of ['/download', '/terms', '/privacy']) {
+      await page.goto(route);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${route} at ${width}px`).toBe(true);
+    }
     if (width === 360) {
+      await page.goto('/studio');
       await page.getByRole('tab', { name: /Done/ }).click();
       const strip = page.locator('.cleaning-days');
       await expect(strip.locator('.cleaning-day')).toHaveCount(14);
@@ -149,7 +176,7 @@ test('desktop and 360px to 420px mobile have no horizontal overflow', async ({ p
 test('landing and studio have no serious axe violations on desktop or mobile', async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
-    for (const route of ['/', '/studio']) {
+    for (const route of ['/', '/download', '/studio', '/terms', '/privacy']) {
       await page.goto(route);
       await page.waitForLoadState('networkidle');
       await page.addScriptTag({ path: axePath });

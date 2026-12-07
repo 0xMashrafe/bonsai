@@ -12,6 +12,8 @@ export async function loadSoundPreference(): Promise<boolean> {
     if (area) {
       const result = await area.get(STORAGE_KEY);
       muted = result[STORAGE_KEY] === true;
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      muted = window.localStorage.getItem(STORAGE_KEY) === 'true';
     }
   } catch { /* Sound is optional. */ }
   return muted;
@@ -23,7 +25,11 @@ export function isSoundMuted(): boolean {
 
 export async function setSoundMuted(next: boolean): Promise<void> {
   muted = next;
-  try { await storage()?.set({ [STORAGE_KEY]: next }); } catch { /* Sound is optional. */ }
+  try {
+    const area = storage();
+    if (area) await area.set({ [STORAGE_KEY]: next });
+    else if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(STORAGE_KEY, String(next));
+  } catch { /* Sound is optional. */ }
 }
 
 /** A soft tick for presses. Starts audio only on a real user gesture and never throws. */

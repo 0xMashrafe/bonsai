@@ -13,7 +13,7 @@ Findings were converted into regression tests before fixes.
 - **Bounded startup retry:** only the specific pre-action "no receiving end" error gets retries. Response failures are never retried, which prevents duplicate clicks.
 - **Provider-origin enforcement:** direct scoring validates the provider origin before any fetch. Optional host permission remains a separate user gesture.
 - **Zero extra X requests:** the scanner observes responses X already loaded. The extension makes no additional GraphQL request.
-- **Zero external servers:** no Bonsai backend, proxy, analytics, telemetry, or account system.
+- **No extension backend:** the extension never pings a Bonsai server, sends download beacons, or reports errors automatically. Optional AI provider calls go straight to the provider. The static site has an optional anonymous download counter and a user-initiated, previewed report endpoint; neither is called by the extension in the background.
 - **24-hour circuit breaker:** toast errors lock immediately; two failed post-click verifications lock for 24 hours.
 - **Restore authorization:** importing a backup forces Practice mode, clears first-trim consent, clears practice proof, rebuilds the queue from protections, and pauses it.
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, ArrowUpRight, Check, Clipboard, Copy, Download, FileDown,
-  LoaderCircle, LockKeyhole, Play, CirclePause, ScanSearch, Search, Settings2, ShieldCheck,
+  AlertTriangle, LoaderCircle, LockKeyhole, CirclePause, ScanSearch, Search, Settings2, ShieldCheck,
   Sparkles, Upload, X,
 } from 'lucide-react';
 import { getAccountSignals, needsYourEye, SIGNAL_LABELS, type AccountSignal } from '../../lib/account-signals';
@@ -11,14 +11,18 @@ import { copyText } from '../../lib/clipboard';
 import { extractAIVerdicts } from '../../lib/json-extractor';
 import { isFollowingUrl } from '../../lib/page-utils';
 import { paceEta } from '../../lib/pace';
+import { BONSAI_VERSION } from '../../lib/version';
 import { dayKey, getProgressSummary } from '../../lib/progress';
 import { loadSoundPreference, playActionClick, setSoundMuted } from '../../lib/sound';
 import type { AISettings, Account, AppState, ExtensionTab, SafetyPreset, TasteInterest } from '../../lib/types';
 import { AccountCard } from './components/AccountCard';
+import { AiMarks } from './components/AiMarks';
 import { BonsaiMark, Wordmark } from './components/Brand';
 import { CleaningLog } from './components/CleaningLog';
+import { DitherGlow } from './components/DitherGlow';
 import { ProgressStrip } from './components/ProgressStrip';
 import { ProviderPanel } from './components/ProviderPanel';
+import { ReportIssue } from './components/ReportIssue';
 import { EmptyGlyph, IconButton, ProgressBar, SegButton, Segmented, Sheet, Switch } from './components/ui';
 import { createExtensionDataSource, createMemoryDataSource, type StudioDataSource } from './studio-source';
 
@@ -33,7 +37,6 @@ const PACE = {
 } as const;
 type Pace = keyof typeof PACE;
 const SIGNALS: AccountSignal[] = ['follow-for-follow', 'zero-posts', 'no-bio', 'default-avatar'];
-const APP_VERSION = '2.0.0';
 const millis = (seconds: number) => `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
 
 function download(contents: string, filename: string, type: string) {
@@ -65,6 +68,9 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   const [customDaily, setCustomDaily] = useState(40);
   const [searchOpen, setSearchOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
+  const [reportOpen, setReportOpen] = useState(false);
+  const [recentNew, setRecentNew] = useState<string[]>([]);
+  const seenHandles = useRef<Set<string> | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -119,6 +125,18 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
     return () => { chrome.tabs.onUpdated.removeListener(refresh); chrome.tabs.onActivated.removeListener(refresh); };
   }, [source]);
 
+  // Remembers which handles arrived in the latest scan batch, so the panel can
+  // show a quiet "new" note until the next scan or triage choice.
+  useEffect(() => {
+    if (!state) return;
+    const handles = new Set(state.accounts.map(account => account.handle));
+    const previous = seenHandles.current;
+    seenHandles.current = handles;
+    if (!previous) return;
+    const added = [...handles].filter(handle => !previous.has(handle));
+    if (added.length) setRecentNew(added);
+  }, [state]);
+
   const send = useCallback(async (message: Parameters<StudioDataSource['send']>[0]): Promise<AppState | undefined> => {
     setBusy(true);
     try {
@@ -134,7 +152,10 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   }, [source, notify]);
 
   if (!state) {
-    return <div className="studio-shell studio-loading"><BonsaiMark size={44} /><span className="loading-line" /><p>{error || 'Growing a quieter space...'}</p>{error && <button className="button button-secondary" onClick={() => location.reload()}>Try again</button>}</div>;
+    return <>
+      <div className="studio-shell studio-loading"><BonsaiMark size={44} /><span className="loading-line" /><p>{error || 'Growing a quieter space...'}</p>{error && <div className="loading-actions"><button className="button button-secondary" onClick={() => location.reload()}>Try again</button><button className="button button-secondary" onClick={() => setReportOpen(true)}>Report an issue</button></div>}</div>
+      {reportOpen && <ReportIssue activity={[]} onClose={() => setReportOpen(false)} notify={notify} />}
+    </>;
   }
 
   const review = state.accounts.filter(account => account.status === 'to_review');
@@ -173,11 +194,13 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
 
   const triage = async (account: Account, patch: { verdict?: Account['verdict']; whitelisted?: boolean }, message: string) => {
     playActionClick();
+    setRecentNew([]);
     const next = await send({ type: 'account:triage', handle: account.handle, ...patch });
     if (next) notify(message, 'success', () => { void send({ type: 'account:triage', handle: account.handle, whitelisted: false }); });
   };
   const restore = async (account: Account) => {
     playActionClick();
+    setRecentNew([]);
     if (account.status === 'done') {
       const next = await send({ type: 'account:undo-trim', handle: account.handle });
       if (next) notify(`Undid @${account.handle}. Your cleaning log is updated.`, 'neutral');
@@ -188,6 +211,7 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   };
 
   const scan = async () => {
+    setRecentNew([]);
     const next = await send({ type: 'scan:start' });
     if (next) notify('Looking through the profiles X already loaded. This takes a moment.');
   };
@@ -316,39 +340,51 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
   const scanLabel = scanning ? `Stop scan · ${state.scan.found} found` : state.accounts.length ? 'Scan more' : 'Scan my following';
   const customWarning = customHourly > 12 || customDaily > 50;
   const sheetTitle = sheet === 'consent' ? 'Trimming starts slowly' : sheet === 'pace' ? "Today's pace" : 'Settings';
+  const welcome = tab === 'review' && activeFilter === 'to_review' && !state.accounts.length;
+  const dockVisible = queued.length > 0 || running;
 
   return <div className="studio-shell">
-    <header className="studio-header">
-      <button className="brand-button" onClick={() => { setTab('review'); setFilter('to_review'); }} aria-label="Bonsai home"><Wordmark /></button>
-      <div className="header-actions">
-        <IconButton label="Settings" onClick={() => setSheet('settings')}><Settings2 size={16} /></IconButton>
+    <div className="studio-top">
+      <div className="top-mist" aria-hidden="true"><DitherGlow mode="mist" pixel={3} /></div>
+      <header className="studio-header">
+        <button className="brand-button" onClick={() => { setTab('review'); setFilter('to_review'); }} aria-label="Bonsai home">
+          <Wordmark />
+          {state.settings.simulationMode && <span className="mode-pill">simulation</span>}
+        </button>
+        <div className="header-actions">
+          <IconButton label="Settings" onClick={() => setSheet('settings')}><Settings2 size={16} /></IconButton>
+        </div>
+      </header>
+
+      <div className="studio-status">
+        <div className="status-line">
+          <span className="status-count"><ScanSearch size={12} />{Math.max(0, state.accounts.length - mutuals)} scanned</span>
+          <span className="status-sep" aria-hidden="true">·</span>
+          <span className="status-mutuals"><LockKeyhole size={12} />{mutuals} mutuals locked</span>
+          {!welcome && <button type="button" className="scan-more" disabled={busy && !scanning} onClick={scanMore}>
+            {scanning ? <LoaderCircle size={12} className="spin" /> : <ScanSearch size={12} />}{scanLabel}
+          </button>}
+        </div>
+        {recentNew.length > 0 && <div className="status-new-row"><span className="new-pill">+{recentNew.length} new</span></div>}
       </div>
-    </header>
+
+      <Segmented className="tab-segments" label="Inbox" role="tablist">
+        {([['review', 'Review', review.length], ['queue', 'Queue', queued.length], ['done', 'Done', done.length]] as const).map(([id, label, count]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} aria-controls={`${id}-panel`} className={`seg-tab ${tab === id ? 'is-on' : ''}`} onClick={() => { playActionClick(); setTab(id); }}>
+            {label} <span className="tab-count">{count}</span>
+          </button>
+        ))}
+      </Segmented>
+    </div>
 
     <ProgressStrip summary={progress} doneCount={done.length} toReviewCount={review.length} />
 
-    <div className="studio-status">
-      <span className="status-count"><ScanSearch size={12} />{Math.max(0, state.accounts.length - mutuals)} scanned</span>
-      <span className="status-mutuals"><LockKeyhole size={12} />{mutuals} mutuals locked</span>
-      <button type="button" className="scan-more" disabled={busy && !scanning} onClick={scanMore}>
-        {scanning ? <LoaderCircle size={12} className="spin" /> : <ScanSearch size={12} />}{scanLabel}
-      </button>
-    </div>
-
-    <Segmented className="tab-segments" label="Inbox" role="tablist">
-      {([['review', 'Review', review.length], ['queue', 'Queue', queued.length], ['done', 'Done', done.length]] as const).map(([id, label, count]) => (
-        <button key={id} type="button" role="tab" aria-selected={tab === id} aria-controls={`${id}-panel`} className={`seg-tab ${tab === id ? 'is-on' : ''}`} onClick={() => { playActionClick(); setTab(id); }}>
-          {label} <span className="tab-count">{count}</span>
-        </button>
-      ))}
-    </Segmented>
-
-    <div id={`${tab}-panel`} className={`studio-content ${queued.length || running ? 'has-dock' : ''}`} role="tabpanel">
-      {state.scan.error && <div className="inline-alert danger" role="alert">Scan stopped: {state.scan.error}</div>}
+    <div id={`${tab}-panel`} className={`studio-content ${dockVisible ? 'has-dock' : ''} ${welcome ? 'is-welcome' : ''}`} role="tabpanel">
+      {state.scan.error && <div className="inline-alert danger" role="alert"><span>Scan stopped: {state.scan.error}</span><button type="button" className="text-button" onClick={() => setReportOpen(true)}>Report an issue</button></div>}
       {scanning && <div className="scan-progress"><span><LoaderCircle size={13} className="spin" />Looking through profiles already on this page. {state.scan.newCount} new, {state.scan.found} found.</span><ProgressBar value={Math.min(96, Math.max(6, state.scan.newCount * 2))} label="Scan progress" /></div>}
       {lockedOut && <div className="inline-alert danger" role="alert"><ShieldCheck size={14} /><span>{state.autopilot.lockReason || 'X slowed down, so Bonsai stopped.'} The safety pause lasts 24 hours.</span></div>}
 
-      {tab === 'review' && <>
+      {tab === 'review' && !welcome && <>
         <div className="filter-header">
           <div className="filter-row">
             {filterOptions.map(option => (
@@ -393,6 +429,7 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
           {activeList.map(account => <AccountCard
             key={account.handle}
             account={account}
+            isNew={recentNew.includes(account.handle)}
             onKeep={() => void triage(account, { verdict: 'keep' }, `Kept @${account.handle}.`)}
             onCut={() => void triage(account, { verdict: 'cut' }, `Moved @${account.handle} to Queue.`)}
             onLock={() => void triage(account, { whitelisted: !account.whitelisted }, account.whitelisted ? `Unlocked @${account.handle}.` : `Locked @${account.handle} so Bonsai never trims it.`)}
@@ -402,26 +439,26 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
       )}
     </div>
 
-    {toast && <div className={`studio-toast tone-${toast.tone}`} role="status">
+    {toast && <div className={`studio-toast tone-${toast.tone} ${dockVisible ? 'is-above-dock' : ''}`} role="status">
       {toast.tone === 'success' ? <Check size={14} /> : toast.tone === 'warning' ? <ShieldCheck size={14} /> : <BonsaiMark size={15} />}
       <span>{toast.message}</span>
       {toast.undo && <button type="button" onClick={() => { toast.undo?.(); setToast(null); }}>Undo</button>}
       <button type="button" className="toast-close" aria-label="Dismiss notification" onClick={() => setToast(null)}><X size={12} /></button>
     </div>}
 
-    {(queued.length > 0 || running) && <div className="live-dock">
+    {dockVisible && <div className="live-dock">
       <button type="button" className="dock-info" onClick={() => setSheet('pace')}>
         {running ? <span className="dock-running">
           <span className="pulse-dot" />
           <span className="dock-copy">
             <strong>Trimming @{nextAccount?.handle ?? 'next'}</strong>
-            <span>{state.autopilot.actionsToday}/{state.autopilot.dailyTarget} today · Next in {millis(secondsToNext)} · {eta}</span>
+            <span>{state.autopilot.actionsToday}/{state.autopilot.dailyTarget} today · Next in {millis(secondsToNext)}</span>
           </span>
         </span> : <span className="dock-copy"><strong>{queued.length} {queued.length === 1 ? 'account' : 'accounts'} ready to trim</strong><span>{PACE[pace].label} pace · {eta}</span></span>}
       </button>
       {running
-        ? <button type="button" className="dock-button secondary" onClick={() => void pauseTrim()}><CirclePause size={13} />Pause</button>
-        : <button type="button" className="dock-button primary" disabled={state.autopilot.actionsToday >= state.autopilot.dailyTarget} onClick={startTrim}><Play size={13} />{state.autopilot.actionsToday >= state.autopilot.dailyTarget ? 'Resting today' : 'Start trimming'}</button>}
+        ? <button type="button" className="dock-button secondary" onClick={() => void pauseTrim()}><span className="dock-glyph" aria-hidden="true">⏸</span>Pause</button>
+        : <button type="button" className="dock-button primary" disabled={state.autopilot.actionsToday >= state.autopilot.dailyTarget} onClick={startTrim}><span className="dock-glyph" aria-hidden="true">▷</span>{state.autopilot.actionsToday >= state.autopilot.dailyTarget ? 'Resting today' : 'Start trimming'}</button>}
     </div>}
 
     {sheet && <Sheet title={sheetTitle} onClose={() => setSheet(null)} description={sheet === 'consent' ? 'Three things worth knowing before the first real trim.' : sheet === 'pace' ? 'Slow and steady. You can change this any time.' : 'Everything stays on this device.'}>
@@ -500,13 +537,20 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
           <p className="settings-note">{state.history.length} recorded actions. Your provider key is left out of backups unless you choose otherwise.</p>
         </section>
 
+        <section className="settings-section">
+          <div className="settings-section-head"><AlertTriangle size={15} /><h4>Need help?</h4></div>
+          <p className="settings-note">You choose what to share. The exact text is shown before anything is sent.</p>
+          <button type="button" className="button button-secondary" onClick={() => { playActionClick(); setReportOpen(true); }}>Report an issue</button>
+        </section>
+
         <section className="settings-section license-section">
           <div className="settings-section-head"><LockKeyhole size={15} /><h4>Local by design</h4></div>
           <p className="settings-note">Profiles and decisions stay in this browser. There is no Bonsai server and no analytics.</p>
-          <p className="settings-note">Bonsai is free to use under <a href="https://github.com/0xMashrafe/bonsai/blob/main/LICENSE.md" target="_blank" rel="noreferrer">FSL-1.1-MIT</a>. Version {APP_VERSION}.</p>
+          <p className="settings-note">Bonsai is free to use under <a href="https://github.com/0xMashrafe/bonsai/blob/main/LICENSE.md" target="_blank" rel="noreferrer">FSL-1.1-MIT</a>. Version {BONSAI_VERSION}.</p>
         </section>
       </>}
     </Sheet>}
+    {reportOpen && <ReportIssue activity={state.activity} onClose={() => setReportOpen(false)} notify={notify} />}
   </div>;
 }
 
@@ -529,8 +573,8 @@ function AiSortCard({ step, text, errors, count, suggestions, allSuggestions, on
     return <div className="ai-approve"><span>{allSuggestions} AI {allSuggestions === 1 ? 'suggestion' : 'suggestions'} ready. None are safe to approve without a look.</span></div>;
   }
   return <section className="ai-card">
-    <div className="ai-head"><span className="ai-symbol"><Sparkles size={14} /></span><div><strong>Sort {count} accounts with your AI</strong><span>Use ChatGPT, Claude, Gemini, or any chat you like.</span></div></div>
-    {step === 1 ? <button type="button" className="button button-primary full-width" onClick={onCopy}><Copy size={13} />Copy my list for AI</button> : <>
+    <div className="ai-head"><span className="ai-marks"><AiMarks /></span><div><strong>Sort {count} accounts with your AI</strong><span>Use ChatGPT, Claude, Gemini, or any chat you like.</span></div></div>
+    {step === 1 ? <button type="button" className="button ai-copy full-width" onClick={onCopy}><Copy size={13} />Copy my list for AI</button> : <>
       <p className="settings-note">Copied. Paste the reply from your AI below.</p>
       <textarea className="ai-textarea" aria-label="Paste your AI reply" placeholder="Paste your AI's reply here" value={text} onChange={event => onText(event.target.value)} />
       {errors.length > 0 && <div className="inline-alert danger" role="alert">{errors.map(error => <p key={error}>{error}</p>)}</div>}
@@ -544,13 +588,13 @@ function AiSortCard({ step, text, errors, count, suggestions, allSuggestions, on
 
 function EmptyGarden({ onFollowing, onOpenFollowing, onScan, busy }: { onFollowing: boolean; onOpenFollowing: () => void; onScan: () => void; busy: boolean }) {
   return <div className="empty-garden">
-    <div className="empty-orbit"><BonsaiMark size={42} /></div>
-    <h3>Your following list is still unpruned.</h3>
-    <p>Open your Following page and let Bonsai read the profiles X already loaded. Nothing leaves your browser.</p>
-    <div className="empty-actions">
-      {!onFollowing && <button type="button" className="button button-secondary" onClick={onOpenFollowing}><ArrowUpRight size={14} />Open my Following page</button>}
-      <button type="button" className="button button-primary" disabled={busy || !onFollowing} onClick={onScan}><ScanSearch size={14} />Scan my following</button>
+    <div className="empty-glow">
+      <DitherGlow mode="glow" pixel={3} className="empty-glow-field" />
+      <span className="empty-mark"><BonsaiMark size={40} /></span>
     </div>
-    <span className="settings-note center"><LockKeyhole size={11} /> Mutuals stay locked. Practice mode is one tap away in Settings.</span>
+    <h3 className="empty-title"><span>keep the voices that matter.</span><span>quietly trim the rest.</span></h3>
+    {!onFollowing && <button type="button" className="button button-secondary empty-open" onClick={() => { playActionClick(); onOpenFollowing(); }}><ArrowUpRight size={14} />Open my Following page</button>}
+    <button type="button" className="button empty-primary" disabled={busy || !onFollowing} onClick={() => { playActionClick(); onScan(); }}><ScanSearch size={14} />Scan my X following</button>
+    <p className="empty-caption">Runs only in your browser · slow human pace (~40/day) · mutuals stay locked.</p>
   </div>;
 }

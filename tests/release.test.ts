@@ -8,7 +8,7 @@ const files = [
 ];
 
 describe('release configuration', () => {
-  it('deploys the packaged site and only rewrites studio routes', () => {
+  it('deploys the packaged site with a rewrite for every static route', () => {
     const config = JSON.parse(readFileSync('vercel.json', 'utf8')) as {
       buildCommand: string;
       outputDirectory: string;
@@ -17,8 +17,14 @@ describe('release configuration', () => {
     expect(config.buildCommand).toBe('npm run package');
     expect(config.outputDirectory).toBe('dist/web');
     expect(config.rewrites.length).toBeGreaterThan(0);
-    expect(config.rewrites.every(route => route.source.startsWith('/studio'))).toBe(true);
-    expect(config.rewrites.every(route => route.destination === '/index.html')).toBe(true);
+    expect(config.rewrites).toEqual(expect.arrayContaining([
+      { source: '/download', destination: '/download/index.html' },
+      { source: '/terms', destination: '/terms/index.html' },
+      { source: '/privacy', destination: '/privacy/index.html' },
+      { source: '/studio', destination: '/studio/index.html' },
+      { source: '/studio/(.*)', destination: '/studio/index.html' },
+    ]));
+    expect(config.rewrites.some(route => route.source === '/(.*)')).toBe(false);
   });
 
   it('points every GitHub link at the original repository', () => {
@@ -27,9 +33,25 @@ describe('release configuration', () => {
     for (const link of links) expect(link.startsWith('https://github.com/0xMashrafe/bonsai')).toBe(true);
   });
 
-  it('keeps package and changelog on v2.0.0', () => {
+  it('keeps package and changelog on v2.1.0', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
-    expect(pkg.version).toBe('2.0.0');
-    expect(readFileSync('CHANGELOG.md', 'utf8')).toContain('## v2.0.0');
+    expect(pkg.version).toBe('2.1.0');
+    expect(readFileSync('CHANGELOG.md', 'utf8')).toContain('## v2.1.0');
+    const site = readFileSync('web/src/site-content.ts', 'utf8');
+    expect(site).toContain(`export const VERSION = '${pkg.version}';`);
+    expect(readFileSync('web/public/llms.txt', 'utf8')).toContain(`# Bonsai v${pkg.version}`);
+  });
+
+
+  it('ships discovery files and a generated download checksum', () => {
+    for (const file of ['web/public/robots.txt', 'web/public/sitemap.xml', 'web/public/llms.txt', 'web/public/download-meta.json']) {
+      expect(readFileSync(file, 'utf8').length).toBeGreaterThan(20);
+    }
+    const meta = JSON.parse(readFileSync('web/public/download-meta.json', 'utf8')) as { version: string; sha256: string; size: number };
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+    expect(meta.version).toBe(pkg.version);
+    expect(meta.version).toBe('2.1.0');
+    expect(meta.sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(meta.size).toBeGreaterThan(100_000);
   });
 });

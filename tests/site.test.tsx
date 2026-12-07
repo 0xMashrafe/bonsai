@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import LandingPage, { NotFound } from '../web/src/App';
+import { Site, NotFound } from '../web/src/App';
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -17,14 +17,15 @@ beforeAll(() => {
   vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('requestAnimationFrame', () => 1);
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
 });
 
 describe('Bonsai launch site', () => {
   it('renders the dark Bonsai design with real download and GitHub links', () => {
-    render(<LandingPage />);
+    render(<Site path="/" />);
     expect(screen.getByRole('heading', { level: 1, name: /clean up your/i })).toBeTruthy();
     const downloads = screen.getAllByRole('link', { name: /download for chrome/i });
-    expect(downloads[0]?.getAttribute('href')).toBe('/downloads/bonsai-chrome.zip');
+    expect(downloads[0]?.getAttribute('href')).toBe('/download?source=hero');
     expect(screen.getByRole('link', { name: /star on github/i }).getAttribute('href')).toBe('https://github.com/0xMashrafe/bonsai');
     expect(screen.getByRole('link', { name: /release notes on github/i }).getAttribute('href')).toBe('https://github.com/0xMashrafe/bonsai/releases');
     expect(screen.queryByText(/npx bonsai-x/i)).toBeNull();
@@ -44,7 +45,7 @@ describe('Bonsai launch site', () => {
   });
 
   it('uses the exact GitHub Octicon path and keeps every brand mark drawable', () => {
-    render(<LandingPage />);
+    render(<Site path="/" />);
     const path = screen.getByRole('link', { name: /star on github/i }).querySelector('svg path');
     expect(path?.getAttribute('d')).toMatch(/^M12 \.297c-6\.63/);
     for (const mark of document.querySelectorAll('svg')) {
@@ -53,7 +54,7 @@ describe('Bonsai launch site', () => {
   });
 
   it('lets visitors use the recessed Keep, Unfollow and Protect controls', async () => {
-    render(<LandingPage />);
+    render(<Site path="/" />);
     const row = screen.getByTestId('row-NousResearch');
     const keep = within(row).getByRole('button', { name: 'Keep' });
     const protect = within(row).getByRole('button', { name: 'Protect' });
@@ -65,7 +66,7 @@ describe('Bonsai launch site', () => {
   });
 
   it('uses the obsidian pace switch and shows the license in the footer', async () => {
-    render(<LandingPage />);
+    render(<Site path="/" />);
     const gentle = screen.getByRole('button', { name: /Extra Gentle/i });
     await userEvent.click(gentle);
     expect(gentle.getAttribute('aria-pressed')).toBe('true');
@@ -77,5 +78,28 @@ describe('Bonsai launch site', () => {
     render(<NotFound />);
     expect(screen.getByRole('heading', { level: 1, name: /This branch does not lead anywhere/i })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Return to Bonsai/i }).getAttribute('href')).toBe('/');
+  });
+
+
+  it('serves the download hub with install steps, safety rules, and real FAQs', async () => {
+    render(<Site path="/download" />);
+    expect(screen.getByRole('heading', { level: 1, name: /get Bonsai/i })).toBeTruthy();
+    expect(screen.getByText('Unzip the download')).toBeTruthy();
+    expect(screen.getAllByText(/capped at 20 an hour and 100 a day/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Is Bonsai safe for my X account/i)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /GitHub Releases/i }).getAttribute('href')).toBe('https://github.com/0xMashrafe/bonsai/releases');
+  });
+
+  it('renders plain terms with legal footer links', () => {
+    render(<Site path="/terms" />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Terms of Use' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'privacy' })).toBeTruthy();
+  });
+
+  it('renders the privacy policy with the local storage section', () => {
+    render(<Site path="/privacy" />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeTruthy();
+    expect(screen.getByText(/Cookies and local storage/i)).toBeTruthy();
+    expect(screen.getByText(/no advertising cookies/i)).toBeTruthy();
   });
 });

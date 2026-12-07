@@ -32,7 +32,7 @@ function visibleStrings(path: string): { text: string; line: number }[] {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       const parent = node.parent;
       if (ts.isJsxAttribute(parent) && SKIP_ATTRIBUTES.has(parent.name.getText(source))) return;
-      if (/^application\/json$/i.test(node.text)) return;
+      if (/^(?:application\/json|\/[a-z0-9-]+\.json)$/i.test(node.text)) return;
       add(node.text, node);
     }
     if (ts.isTemplateExpression(node)) {
@@ -49,6 +49,7 @@ describe('user-facing copy', () => {
   const files = [
     ...sourceFiles('entrypoints/sidepanel'),
     ...sourceFiles('web/src/components/bonsai'),
+    ...sourceFiles('web/src/pages'),
     'web/src/App.tsx',
   ];
 

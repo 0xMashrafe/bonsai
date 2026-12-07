@@ -30,6 +30,7 @@ export default defineConfig({
       'https://generativelanguage.googleapis.com/*',
       'http://localhost/*',
       'http://127.0.0.1/*',
+      'https://bonsai-x.vercel.app/*',
     ],
     icons: toolbarIcons,
     action: {

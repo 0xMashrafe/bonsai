@@ -13,7 +13,10 @@
     }
   ],
   "rewrites": [
-    { "source": "/studio", "destination": "/index.html" },
-    { "source": "/studio/(.*)", "destination": "/index.html" }
+    { "source": "/download", "destination": "/download/index.html" },
+    { "source": "/terms", "destination": "/terms/index.html" },
+    { "source": "/privacy", "destination": "/privacy/index.html" },
+    { "source": "/studio", "destination": "/studio/index.html" },
+    { "source": "/studio/(.*)", "destination": "/studio/index.html" }
   ]
 }

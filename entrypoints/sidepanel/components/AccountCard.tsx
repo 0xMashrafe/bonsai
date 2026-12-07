@@ -10,8 +10,26 @@ function aiLabel(account: Account): string | null {
   return null;
 }
 
-export function AccountCard({ account, onKeep, onCut, onLock, onRestore }: {
+const DAY = 86_400_000;
+const startOfDay = (value: number) => {
+  const date = new Date(value);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+};
+
+/** A calm, relative note for a finished trim. */
+export function trimmedLabel(trimmedAt?: number, now = Date.now()): string {
+  if (!trimmedAt) return 'unfollowed earlier';
+  const days = Math.round((startOfDay(now) - startOfDay(trimmedAt)) / DAY);
+  if (days <= 0) return 'unfollowed earlier today';
+  if (days === 1) return 'unfollowed yesterday';
+  if (days < 7) return `unfollowed ${days} days ago`;
+  return `unfollowed on ${new Date(trimmedAt).toLocaleDateString('en', { month: 'short', day: 'numeric' })}`;
+}
+
+export function AccountCard({ account, isNew = false, onKeep, onCut, onLock, onRestore }: {
   account: Account;
+  isNew?: boolean;
   onKeep: () => void;
   onCut: () => void;
   onLock: () => void;
@@ -25,19 +43,19 @@ export function AccountCard({ account, onKeep, onCut, onLock, onRestore }: {
   const tag = account.followsYou
     ? <Badge tone="keep"><Lock size={10} />Follows you · locked</Badge>
     : account.whitelisted ? <Badge tone="keep"><ShieldCheck size={10} />Locked</Badge>
-      : account.status === 'done' ? <Badge tone="neutral">Trimmed</Badge>
-        : account.status === 'kept' ? <Badge tone="keep">Kept</Badge>
-          : null;
+      : null;
 
-  return <article className="trim-card" data-handle={account.handle} aria-label={`${account.displayName}, @${account.handle}`}>
+  return <article className={`trim-card ${isNew ? 'is-new' : ''}`} data-handle={account.handle} aria-label={`${account.displayName}, @${account.handle}`}>
     <div className="trim-card-main">
       <Avatar handle={account.handle} name={account.displayName} src={account.avatarUrl} size={38} />
       <div className="trim-identity">
         <div className="trim-name-row">
           <span className="trim-name">{account.displayName}</span>
           {account.isBlueVerified && <BadgeCheck size={13} className="verified" aria-label="Verified" />}
+          {isNew && <Badge tone="new">new</Badge>}
         </div>
         <span className="trim-handle">@{account.handle}</span>
+        {account.status === 'done' && <span className="trim-done-note">{trimmedLabel(account.trimmedAt)}</span>}
         <p className={`trim-bio ${account.bio ? '' : 'is-empty'}`}>{account.bio || 'No bio'}</p>
         <div className="trim-meta">
           <span><strong>{formatCompact(account.followersCount)}</strong> followers</span>
@@ -60,7 +78,9 @@ export function AccountCard({ account, onKeep, onCut, onLock, onRestore }: {
     </Segmented>}
 
     {!inReview && <div className="trim-secondary">
-      <button type="button" className="text-button" onClick={onRestore}><Undo2 size={12} />{account.status === 'done' ? 'Undo' : 'Move back to review'}</button>
+      {account.status === 'done'
+        ? <button type="button" className="trim-undo-link" onClick={onRestore}><Undo2 size={12} />Undo, follow again</button>
+        : <button type="button" className="text-button" onClick={onRestore}><Undo2 size={12} />Move back to review</button>}
       {account.status === 'done' && <a className="text-button" href={`https://x.com/${account.handle}`} target="_blank" rel="noreferrer">Open on X <ArrowUpRight size={11} /></a>}
     </div>}
   </article>;

@@ -5,7 +5,7 @@ export function IconButton({ label, children, className = '', ...props }: Button
   return <button type="button" className={`icon-button ${className}`} aria-label={label} title={label} {...props}>{children}</button>;
 }
 
-export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'keep' | 'cut' | 'unsure' | 'warn' | 'live' | 'muted'; children: ReactNode }) {
+export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'keep' | 'cut' | 'unsure' | 'warn' | 'live' | 'muted' | 'new'; children: ReactNode }) {
   return <span className={`badge badge-${tone}`}>{children}</span>;
 }
 

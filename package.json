@@ -1,6 +1,6 @@
 {
   "name": "bonsai-feed-studio",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "A local-first Chrome side panel for curating your X following list.",
   "private": true,
   "type": "module",
@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit",
     "dev:web": "vite --config web/vite.config.ts",
     "predev:web": "node scripts/sync-manifest.mjs",
-    "build:web": "vite build --config web/vite.config.ts",
+    "build:web": "vite build --config web/vite.config.ts && vite build --config web/vite.ssr.config.ts && node scripts/prerender-web.mjs",
     "prebuild:web": "node scripts/sync-manifest.mjs",
     "preview:web": "vite preview --config web/vite.config.ts",
     "test:e2e": "playwright test",

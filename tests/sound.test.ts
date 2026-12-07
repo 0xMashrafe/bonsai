@@ -15,6 +15,18 @@ beforeEach(() => {
 });
 
 describe('sound preference', () => {
+  it('remembers the website mute preference in local storage', async () => {
+    vi.stubGlobal('chrome', undefined);
+    window.localStorage.clear();
+    vi.resetModules();
+    const sound = await import('../lib/sound');
+    await sound.setSoundMuted(true);
+    expect(window.localStorage.getItem('bonsai-sound-muted')).toBe('true');
+    vi.resetModules();
+    const reloaded = await import('../lib/sound');
+    expect(await reloaded.loadSoundPreference()).toBe(true);
+  });
+
   it('persists the mute switch and never throws when audio is unavailable', async () => {
     vi.resetModules();
     const sound = await import('../lib/sound');

@@ -13,9 +13,9 @@ const toolbarIcons = {
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifest: {
-    name: 'Bonsai — Feed curation studio',
+    name: 'Bonsai',
     short_name: 'Bonsai',
-    description: 'Curate your X following graph locally, thoughtfully, and at your own pace.',
+    description: 'A local-first side panel for curating your X following list, slowly and safely.',
     version: '0.1.0',
     minimum_chrome_version: '114',
     permissions: ['storage', 'alarms', 'tabs', 'sidePanel'],

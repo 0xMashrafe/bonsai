@@ -16,7 +16,7 @@ export interface ProfileActionInput {
 
 export function queueExecutionAllowed(account: Account, state: AppState): boolean {
   const latest = state.accounts.find(item => item.handle === account.handle.toLowerCase());
-  return Boolean(latest && latest.verdict === 'cut' && !latest.whitelisted && latest.followsYou === false);
+  return Boolean(latest && latest.status === 'queued' && latest.verdict === 'cut' && !latest.whitelisted && latest.followsYou === false);
 }
 
 const delay = (random: () => number, min: number, max: number) => Math.round(min + random() * (max - min));
@@ -34,23 +34,23 @@ export async function executeProfileAction({ dryRun, wait, random, root = docume
   const profileRoot = root.querySelector(X_SELECTORS.primaryColumn) ?? root;
   const initialToast = findToastError(root);
   if (initialToast) return { status: 'toast-error', detail: initialToast };
-  if (hasMutualIndicator(profileRoot)) return { status: 'skipped', detail: 'Skipped: X shows that this account follows you.' };
+  if (hasMutualIndicator(profileRoot)) return { status: 'skipped', detail: 'Skipped: this account follows you back.' };
   const unfollow = findUnfollowButton(profileRoot, handle);
-  if (!isActionable(unfollow)) return { status: 'skipped', detail: 'Skipped: the visible Following control for this profile was not found.' };
-  if (dryRun) return { status: 'dry-run', detail: 'Dry Run passed all preflight checks. No button was clicked.' };
+  if (!isActionable(unfollow)) return { status: 'skipped', detail: 'Skipped: the Following button for this profile was not visible.' };
+  if (dryRun) return { status: 'dry-run', detail: 'Practice run passed all safety checks. No button was clicked.' };
 
   unfollow!.click();
   await wait(delay(random, 800, 1800));
   const afterClickToast = findToastError(root);
   if (afterClickToast) return { status: 'toast-error', detail: afterClickToast };
   const confirmation = findConfirmationButton(root);
-  if (!isActionable(confirmation)) return { status: 'verification-failed', detail: 'The visible confirmation dialog did not appear.' };
+  if (!isActionable(confirmation)) return { status: 'verification-failed', detail: 'The confirmation did not appear.' };
   confirmation!.click();
   await wait(delay(random, 2000, 3500));
   const afterConfirmToast = findToastError(root);
   if (afterConfirmToast) return { status: 'toast-error', detail: afterConfirmToast };
   if (!isVisible(findFollowButton(profileRoot, handle))) {
-    return { status: 'verification-failed', detail: 'X did not render this profile’s Follow control after the confirmation.' };
+    return { status: 'verification-failed', detail: 'X did not show the Follow button again after the confirmation.' };
   }
-  return { status: 'unfollowed', detail: 'Unfollow confirmed by this profile’s Follow control in the DOM.' };
+  return { status: 'unfollowed', detail: 'Unfollow confirmed by the Follow button on this profile.' };
 }

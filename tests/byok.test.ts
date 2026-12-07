@@ -28,7 +28,7 @@ describe('BYOK auto-scoring', () => {
 
   it('rejects unapproved provider origins before any network request', async () => {
     const fetcher = vi.fn();
-    await expect(scoreWithByok({ accounts: [Account], settings: { ...AccountSettings(), endpoint: 'http://169.254.169.254/latest' }, fetcher })).rejects.toThrow(/allowed provider endpoint/i);
+    await expect(scoreWithByok({ accounts: [Account], settings: { ...AccountSettings(), endpoint: 'http://169.254.169.254/latest' }, fetcher })).rejects.toThrow(/supported providers/i);
     expect(fetcher).not.toHaveBeenCalled();
   });
 });

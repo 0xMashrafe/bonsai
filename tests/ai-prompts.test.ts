@@ -8,18 +8,19 @@ function account(index: number): Account {
     bio: 'builder & researcher', avatarUrl: '', followersCount: 100 + index,
     followingCount: 200 + index, statusesCount: index, createdAt: '2020-01-01',
     isBlueVerified: false, followsYou: false, sources: ['graphql'], capturedAt: 1,
-    lastSeenAt: 1, verdict: 'unscored', whitelisted: false,
+    lastSeenAt: 1, status: 'to_review', verdict: 'unscored', whitelisted: false,
   };
 }
 
 describe('buildCurationPrompt', () => {
-  it('limits a batch to 50, uses compact profile JSON, and requests strict JSON back', () => {
+  it('limits a batch to 50, lists profiles as plain lines, and asks for a human reply', () => {
     const prompt = buildCurationPrompt(Array.from({ length: 55 }, (_, i) => account(i)), 'ai-research');
     expect(prompt).toContain('50 accounts');
-    expect(prompt).toContain('"handle":"user0"');
-    expect(prompt).toContain('"handle":"user49"');
-    expect(prompt).not.toContain('"handle":"user50"');
-    expect(prompt).toContain('JSON');
+    expect(prompt).toContain('@user0 |');
+    expect(prompt).toContain('@user49 |');
+    expect(prompt).not.toContain('@user50');
+    expect(prompt).toContain('KEEP @handle: one short reason');
+    expect(prompt).not.toContain('JSON');
     expect(prompt).toContain('followers');
     expect(prompt).toContain('genuine AI labs');
   });

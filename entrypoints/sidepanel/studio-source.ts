@@ -1,8 +1,8 @@
-import { applyActionResult } from '../../lib/background-engine';
-import { assertAutopilotStartAllowed, updateSettingsSafely } from '../../lib/settings';
+import { applyActionResult, randomDailyTarget } from '../../lib/background-engine';
+import { assertAutopilotStartAllowed, updateSettingsSafely, acceptTrimConsent } from '../../lib/settings';
 import { parseBackup } from '../../lib/backup';
 import type { ExtensionMessage, ExtensionResponse } from '../../lib/messages';
-import { queueApprovedCuts, readState, onStateChanged, buildDemoState } from '../../lib/storage';
+import { queueApprovedCuts, readState, onStateChanged, buildDemoState, syncQueue, triageAccount } from '../../lib/storage';
 import type { AppState } from '../../lib/types';
 
 export interface StudioDataSource {
@@ -26,11 +26,11 @@ export function createExtensionDataSource(): StudioDataSource {
 }
 
 export function createMemoryDataSource(initialState = buildDemoState(), isDemo = true) {
-  let state = structuredClone(initialState);
+  let state = syncQueue(structuredClone(initialState));
   const listeners = new Set<(next: AppState) => void>();
   const emit = () => { listeners.forEach(listener => listener(state)); };
   const update = (next: AppState) => {
-    state = { ...next, revision: state.revision + 1 };
+    state = { ...syncQueue(next), revision: state.revision + 1 };
     emit();
     return state;
   };
@@ -57,32 +57,45 @@ export function createMemoryDataSource(initialState = buildDemoState(), isDemo =
         case 'scan:stop': return update({ ...state, scan: { ...state.scan, status: 'idle' } });
         case 'scan:complete': return update({ ...state, scan: { ...state.scan, status: 'complete', lastRunAt: Date.now() } });
         case 'accounts:add': return state;
-        case 'account:triage': return update({ ...state, accounts: state.accounts.map(account => account.handle === message.handle ? { ...account, verdict: message.verdict ?? account.verdict, whitelisted: message.whitelisted ?? account.whitelisted, aiReason: message.verdict && message.verdict !== account.verdict ? undefined : account.aiReason } : account), onboarding: { ...state.onboarding, curated: true } });
-        case 'accounts:bulk-triage': { const handles = new Set(message.handles); return update({ ...state, accounts: state.accounts.map(account => handles.has(account.handle) ? { ...account, verdict: message.verdict, aiReason: undefined } : account), onboarding: { ...state.onboarding, curated: true } }); }
-        case 'accounts:verdicts': { const incoming = new Map(message.verdicts.map(item => [item.handle, item])); return update({ ...state, accounts: state.accounts.map(account => { const verdict = incoming.get(account.handle); return verdict ? { ...account, verdict: verdict.verdict, aiReason: verdict.reason } : account; }), onboarding: { ...state.onboarding, curated: true } }); }
+        case 'account:triage': return update({ ...state, accounts: state.accounts.map(account => account.handle === message.handle.toLowerCase() ? triageAccount(account, message.verdict, message.whitelisted) : account), onboarding: { ...state.onboarding, curated: true } });
+        case 'accounts:bulk-triage': { const handles = new Set(message.handles.map(handle => handle.toLowerCase())); return update({ ...state, accounts: state.accounts.map(account => handles.has(account.handle) ? triageAccount(account, message.verdict) : account), onboarding: { ...state.onboarding, curated: true } }); }
+        case 'accounts:verdicts': { const incoming = new Map(message.verdicts.map(item => [item.handle.toLowerCase(), item])); return update({ ...state, accounts: state.accounts.map(account => { const verdict = incoming.get(account.handle); return verdict ? { ...account, verdict: verdict.verdict, aiReason: verdict.reason } : account; }), onboarding: { ...state.onboarding, curated: true } }); }
         case 'onboarding:dismiss': return update({ ...state, onboarding: { ...state.onboarding, dismissed: true } });
+        case 'trim:consent': return update(acceptTrimConsent(state));
         case 'settings:update': return update(updateSettingsSafely(state, message.settings));
         case 'autopilot:queue': return update(queueApprovedCuts(state));
         case 'autopilot:start': {
           assertAutopilotStartAllowed(state);
-          update({ ...state, autopilot: { ...state.autopilot, status: 'running', nextActionAt: Date.now() + 1600 } });
+          const now = Date.now();
+          const started = update({
+            ...state,
+            autopilot: {
+              ...state.autopilot, status: 'running', nextActionAt: now + 1600, lockedUntil: null, lockReason: null,
+              dailyDate: new Date(now).toDateString(),
+              dailyTarget: state.settings.preset === 'custom' ? state.settings.dailyTarget : randomDailyTarget(state.settings.preset, Math.random),
+            },
+          });
           const timer = setTimeout(() => {
             const handle = state.autopilot.queue[0];
             const account = state.accounts.find(item => item.handle === handle);
             if (!account) return;
-            const next = applyActionResult(state, account, { status: state.settings.dryRun ? 'dry-run' : 'unfollowed', detail: state.settings.dryRun ? 'Demo Dry Run passed. No real account was touched.' : 'Simulated Live action. No real account was touched.' }, Date.now(), Math.random);
-            next.autopilot.status = next.autopilot.queue.length ? 'paused' : 'idle';
-            next.autopilot.nextActionAt = null;
-            update(next);
+            const simulation = state.settings.simulationMode;
+            const nextState = applyActionResult(started, account, {
+              status: simulation ? 'dry-run' : 'unfollowed',
+              detail: simulation ? 'Practice run passed. No real account was touched.' : 'Demo live action. No real account was touched.',
+            }, Date.now(), Math.random);
+            nextState.autopilot.status = nextState.autopilot.queue.length ? 'paused' : 'idle';
+            nextState.autopilot.nextActionAt = null;
+            update(nextState);
             timers.delete(timer);
           }, 1600);
           timers.add(timer);
-          return state;
+          return started;
         }
         case 'autopilot:pause': return update({ ...state, autopilot: { ...state.autopilot, status: 'paused', nextActionAt: null } });
         case 'autopilot:override': return update({ ...state, autopilot: { ...state.autopilot, status: 'paused', consecutiveFailures: 0, lockedUntil: null, lockReason: null, nextActionAt: null } });
         case 'backup:replace': return update(parseBackup(message.serialized).state);
-        case 'autopilot:execute': throw new Error('Profile actions only run in the extension’s managed X tab.');
+        case 'autopilot:execute': throw new Error('Profile actions only run in the extension managed X tab.');
       }
     },
   };

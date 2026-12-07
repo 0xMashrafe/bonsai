@@ -15,34 +15,38 @@ const validAction = (value: unknown) => value === 'unfollowed' || value === 'dry
 
 function validateState(state: AppState): void {
   for (const account of state.accounts) {
-    if (!account || !validHandle(account.handle)) throw new Error('Backup contains an account with an invalid handle.');
-    if (!validVerdict(account.verdict)) throw new Error(`Backup contains an invalid verdict for @${account.handle}.`);
+    if (!account || !validHandle(account.handle)) throw new Error('One profile in that backup has an unreadable handle.');
+    if (!validVerdict(account.verdict)) throw new Error(`The review state for @${account.handle} is not readable.`);
+    if (!['to_review', 'queued', 'done', 'kept', 'mutual'].includes(account.status)) throw new Error(`The inbox state for @${account.handle} is not readable.`);
     if (![account.followersCount, account.followingCount, account.statusesCount].every(value => Number.isFinite(value) && value >= 0)) {
-      throw new Error(`Backup contains invalid counts for @${account.handle}.`);
+      throw new Error(`The follower counts for @${account.handle} are not readable.`);
     }
   }
   for (const entry of state.history) {
     if (!entry || !validHandle(entry.handle) || !validAction(entry.action) || !Number.isFinite(entry.timestamp)) {
-      throw new Error('Backup contains a malformed history entry.');
+      throw new Error('One history entry in that backup is not readable.');
     }
   }
   const { settings, autopilot } = state;
-  if (!settings.ai || !validTime(settings.activeStart) || !validTime(settings.activeEnd)) throw new Error('Backup has invalid active-hours settings.');
+  if (!settings.ai || !validTime(settings.activeStart) || !validTime(settings.activeEnd)) throw new Error('The active hours in that backup are not readable.');
   if (!Number.isFinite(settings.hourlyCap) || settings.hourlyCap < 1 || !Number.isFinite(settings.dailyTarget) || settings.dailyTarget < 1) {
-    throw new Error('Backup has invalid safety budgets.');
+    throw new Error('The safety limits in that backup are not readable.');
   }
-  if (!Array.isArray(autopilot.queue) || !autopilot.queue.every(validHandle)) throw new Error('Backup has an invalid Autopilot queue.');
+  if (!Array.isArray(autopilot.queue) || !autopilot.queue.every(validHandle)) throw new Error('The trim queue in that backup is not readable.');
 }
 
 export function sanitizeRestoredState(input: AppState, now = Date.now()): AppState {
   const state = structuredClone(input);
-  const allowed = new Set(state.accounts.filter(account => account.verdict === 'cut' && !account.whitelisted && account.followsYou === false).map(account => account.handle));
+  state.accounts = state.accounts.map(account => account.followsYou
+    ? { ...account, status: 'mutual' as const }
+    : account.whitelisted ? { ...account, status: 'kept' as const } : account);
+  const allowed = new Set(state.accounts.filter(account => account.verdict === 'cut' && account.status === 'queued' && !account.whitelisted && !account.followsYou).map(account => account.handle));
   const queue = [...new Set(state.autopilot.queue.filter(handle => allowed.has(handle)))];
   const locked = typeof state.autopilot.lockedUntil === 'number' && state.autopilot.lockedUntil > now;
   return {
     ...state,
-    settings: { ...state.settings, dryRun: true, liveModeAcknowledged: false },
-    onboarding: { ...state.onboarding, dryRun: false },
+    settings: { ...state.settings, simulationMode: true, trimConsentAccepted: false },
+    onboarding: { ...state.onboarding, practiced: false },
     autopilot: {
       ...state.autopilot,
       status: locked ? 'locked' : queue.length ? 'paused' : 'idle',
@@ -59,17 +63,17 @@ export function sanitizeRestoredState(input: AppState, now = Date.now()): AppSta
 }
 
 export function parseBackup(text: string): BonsaiBackup {
-  if (text.length > 5_000_000) throw new Error('Backup is too large. Choose a Bonsai JSON backup under 5 MB.');
+  if (text.length > 5_000_000) throw new Error('That backup is too large. Choose a Bonsai backup under 5 MB.');
   let parsed: unknown;
-  try { parsed = JSON.parse(text); } catch { throw new Error('Backup must contain valid JSON.'); }
+  try { parsed = JSON.parse(text); } catch { throw new Error('That file could not be read. Choose a Bonsai backup.'); }
   if (!parsed || typeof parsed !== 'object') throw new Error('This is not a Bonsai backup.');
   const value = parsed as Partial<BonsaiBackup>;
   if (value.app !== 'bonsai' || value.version !== 1 || !value.state || typeof value.state !== 'object') {
-    throw new Error('This is not a supported Bonsai version 1 backup.');
+    throw new Error('This is not a supported Bonsai backup.');
   }
   const state = hydrateState(value.state);
   if (!Array.isArray(state.accounts) || !Array.isArray(state.history) || !state.settings || !state.autopilot) {
-    throw new Error('Backup is missing required Bonsai state.');
+    throw new Error('That backup is missing something Bonsai needs.');
   }
   validateState(state);
   state.accounts = state.accounts.map(account => ({ ...account, handle: account.handle.toLowerCase() }));

@@ -83,10 +83,20 @@ try {
   expect(captured.accounts.find(account => account.handle === 'xhruser')).toMatchObject({ followersCount: 840 });
   expect(captured.accounts.find(account => account.handle === 'mutual')).toMatchObject({ followsYou: true, sources: ['dom'] });
 
-  for (const message of [{ type: 'account:triage', handle: 'builder', verdict: 'cut' }, { type: 'account:triage', handle: 'xhruser', verdict: 'cut' }, { type: 'autopilot:queue' }, { type: 'autopilot:start' }]) {
+  for (const message of [{ type: 'account:triage', handle: 'builder', verdict: 'cut' }, { type: 'account:triage', handle: 'xhruser', verdict: 'cut' }, { type: 'autopilot:queue' }]) {
     const result = await panel.evaluate(async item => chrome.runtime.sendMessage(item), message);
     expect(result.ok, JSON.stringify(result)).toBe(true);
   }
+
+  const blockedStart = await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'autopilot:start' }));
+  expect(blockedStart.ok).toBe(false);
+  expect(blockedStart.error).toMatch(/safety notes/i);
+
+  const liveSettings = (await readState()).settings;
+  const practice = await panel.evaluate(async settings => chrome.runtime.sendMessage({ type: 'settings:update', settings: { ...settings, simulationMode: true } }), liveSettings);
+  expect(practice.ok, JSON.stringify(practice)).toBe(true);
+  const started = await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'autopilot:start' }));
+  expect(started.ok, JSON.stringify(started)).toBe(true);
   await expect.poll(async () => (await readState())?.history?.length ?? 0, { timeout: 30_000 }).toBe(1).catch(async error => {
     console.log('Autopilot failure state:', JSON.stringify(await readState(), null, 2));
     throw error;
@@ -102,13 +112,13 @@ try {
   const managedPage = context.pages().find(page => page.url() === 'https://x.com/xhruser');
   expect(managedPage).toBeDefined();
   expect(finalState.history.map(entry => entry.action)).toEqual(['dry-run', 'dry-run']);
-  expect(finalState.onboarding.dryRun).toBe(true);
-  expect(finalState.settings.dryRun).toBe(true);
+  expect(finalState.onboarding.practiced).toBe(true);
+  expect(finalState.settings.simulationMode).toBe(true);
   expect(await managedPage.evaluate(() => window.__clickCount)).toBe(0);
 
-  await panel.getByRole('tab', { name: /History/ }).click();
-  await expect(panel.locator('.history-card')).toHaveCount(2);
-  await panel.screenshot({ path: '.qa/extension-real-history.png', fullPage: true });
+  await panel.getByRole('tab', { name: /Done/ }).click();
+  await expect(panel.locator('.trim-card')).toHaveCount(2);
+  await panel.screenshot({ path: '.qa/extension-real-done.png', fullPage: true });
   expect(errors).toEqual([]);
   console.log(JSON.stringify({ ok: true, extensionId, graphqlRequestsFromFixture: graphRequests.length, extraGraphQLRequestsFromExtension: graphRequests.length - requestsAfterCapture, accounts: finalState.accounts.map(account => ({ handle: account.handle, sources: account.sources, followsYou: account.followsYou })), historyAction: finalState.history[0].action, managedTabClicks: 0, pageErrors: errors.length }, null, 2));
 } catch (error) {

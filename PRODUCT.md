@@ -7,15 +7,15 @@ Bonsai helps builders and AI-focused people turn an overgrown X following graph 
 ## Product promises
 
 - Local first: no backend, analytics, telemetry, account, subscription, or Bonsai-operated AI proxy.
-- Dry Run first: real installs start empty and safe; sample accounts exist only in an explicitly labelled demo.
+- Live by default, consent first: real installs start empty and cannot perform a real unfollow until the three safety notes are accepted. Practice mode is one toggle away in Settings. Sample accounts exist only in an explicitly labelled demo.
 - Protected people stay protected: follows-you and whitelisted accounts cannot enter or remain in the cut queue.
 - Uncertainty is a result: `unsure` never counts as approval to cut.
 - Inspectable automation: durable queue, paced schedule, post-click verification, 24-hour lockout, and a detailed history.
-- Any AI: copy/paste is the default; BYOK is optional and sends profiles directly from the browser to the chosen provider.
+- Any AI: copy and paste is the default. An optional own provider key sends profiles directly from the browser to the chosen provider.
 
 ## Audience and primary workflow
 
-The first audience is technical X users who follow a mixture of research labs, developers, founders, friends, aggregators, and meme accounts. The primary path is Open Following → Read-only scan → Curate → Queue approved cuts → Dry run → optionally enable Live Mode.
+The first audience is technical X users who follow a mixture of research labs, developers, founders, friends, aggregators, and meme accounts. The primary path is Open Following → read-only scan → review → queue approved cuts → accept the safety notes → trim slowly, with Practice mode available at any time.
 
 ## Non-goals
 
@@ -29,4 +29,4 @@ The first audience is technical X users who follow a mixture of research labs, d
 
 ## Success criteria
 
-A new user can scan without writing or calling an API, preserve every mutual, triage with the keyboard, import verdicts from any chatbot, execute a visible Dry Run, export their data, and explain every requested permission.
+A new user can scan without writing or calling an API, preserve every mutual, triage with the keyboard, import verdicts from any chatbot, execute a visible practice run, export their data, and explain every requested permission.

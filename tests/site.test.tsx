@@ -1,25 +1,58 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import LandingPage from '../web/src/App';
+import LandingPage, { NotFound } from '../web/src/App';
 
-beforeAll(() => { Element.prototype.scrollIntoView = vi.fn(); });
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  Object.defineProperty(window, 'scrollTo', { writable: true, value: vi.fn() });
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { writable: true, value: () => null });
+  Object.defineProperty(document, 'fonts', { writable: true, value: { ready: Promise.resolve() } });
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({ matches: false, media: query, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false }),
+  });
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => undefined);
+});
 
 describe('Bonsai launch site', () => {
-  it('reads real manifest permissions into plain-English explanations', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ permissions: ['storage', 'alarms', 'tabs', 'sidePanel'], host_permissions: ['https://x.com/*'], optional_host_permissions: [] }), { status: 200 })));
+  it('renders the dark Bonsai design with real download and GitHub links', () => {
     render(<LandingPage />);
-    expect(await screen.findByText('chrome.storage.local')).toBeTruthy();
-    expect(screen.getByText('Resume schedules safely')).toBeTruthy();
-    expect(screen.getByText('Keep the studio docked')).toBeTruthy();
-    expect(screen.getByText('0 external servers')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: /clean up your/i })).toBeTruthy();
+    const downloads = screen.getAllByRole('link', { name: /download for chrome/i });
+    expect(downloads[0]?.getAttribute('href')).toBe('/downloads/bonsai-chrome.zip');
+    expect(screen.getByRole('link', { name: /star on github/i }).getAttribute('href')).toBe('https://github.com/0xMashrafe/bonsai');
+    expect(screen.getByRole('link', { name: /release notes on github/i }).getAttribute('href')).toBe('https://github.com/0xMashrafe/bonsai/releases');
+    expect(screen.queryByText(/npx bonsai-x/i)).toBeNull();
   });
 
-  it('uses the real local ZIP fallback instead of inventing a GitHub release', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })));
+  it('lets visitors use the recessed Keep, Unfollow and Protect controls', async () => {
     render(<LandingPage />);
-    const downloads = await screen.findAllByRole('link', { name: /Download for Chrome/i });
-    expect(downloads[0]).toHaveProperty('href', expect.stringContaining('/downloads/bonsai-chrome.zip'));
-    expect(screen.queryByText(/GitHub stars/i)).toBeNull();
-    expect(screen.getAllByText('v0.1.0 local build').length).toBeGreaterThan(0);
+    const row = screen.getByTestId('row-NousResearch');
+    const keep = within(row).getByRole('button', { name: 'Keep' });
+    const protect = within(row).getByRole('button', { name: 'Protect' });
+    expect(keep.getAttribute('aria-pressed')).toBe('true');
+    await userEvent.click(protect);
+    expect(protect.getAttribute('aria-pressed')).toBe('true');
+    expect(keep.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getAllByRole('button', { name: /Test Practice Run/i }).length).toBeGreaterThan(0);
+  });
+
+  it('uses the obsidian pace switch and shows the license in the footer', async () => {
+    render(<LandingPage />);
+    const gentle = screen.getByRole('button', { name: /Extra Gentle/i });
+    await userEvent.click(gentle);
+    expect(gentle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('link', { name: 'FSL-1.1-MIT' }).getAttribute('href')).toBe('https://github.com/0xMashrafe/bonsai/blob/main/LICENSE.md');
+    expect(screen.getAllByText(/FSL-1.1-MIT/).length).toBeGreaterThan(0);
+  });
+
+  it('keeps a branded 404 instead of a dead end', () => {
+    render(<NotFound />);
+    expect(screen.getByRole('heading', { level: 1, name: /This branch does not lead anywhere/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Return to Bonsai/i }).getAttribute('href')).toBe('/');
   });
 });

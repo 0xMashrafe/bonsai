@@ -1,5 +1,6 @@
 export type DataSource = 'graphql' | 'dom';
 export type Verdict = 'unscored' | 'keep' | 'cut' | 'unsure';
+export type AccountStatus = 'to_review' | 'queued' | 'done' | 'kept' | 'mutual';
 export type TastePreset = 'ai-research' | 'builders' | 'custom';
 export type SafetyPreset = 'ultra-safe' | 'balanced' | 'custom';
 export type AIProvider = 'openrouter' | 'openai' | 'gemini' | 'ollama';
@@ -25,6 +26,7 @@ export interface Account extends Omit<CapturedAccount, 'source'> {
   sources: DataSource[];
   capturedAt: number;
   lastSeenAt: number;
+  status: AccountStatus;
   verdict: Verdict;
   aiReason?: string;
   whitelisted: boolean;
@@ -53,8 +55,8 @@ export interface AISettings {
 }
 
 export interface Settings {
-  dryRun: boolean;
-  liveModeAcknowledged: boolean;
+  simulationMode: boolean;
+  trimConsentAccepted: boolean;
   preset: SafetyPreset;
   hourlyCap: number;
   dailyTarget: number;
@@ -106,7 +108,7 @@ export interface OnboardingState {
   visitedFollowing: boolean;
   scanned: boolean;
   curated: boolean;
-  dryRun: boolean;
+  practiced: boolean;
 }
 
 export interface ScanState {
@@ -137,4 +139,4 @@ export interface BonsaiBackup {
   state: AppState;
 }
 
-export type ExtensionTab = 'scan' | 'curate' | 'autopilot' | 'history';
+export type ExtensionTab = 'review' | 'queue' | 'done';

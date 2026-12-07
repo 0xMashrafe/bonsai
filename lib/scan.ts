@@ -16,7 +16,7 @@ export async function startScan({ tabId, update, sendStart }: StartScanDependenc
     await sendStart(tabId);
     return scanning;
   } catch (error) {
-    const detail = error instanceof Error ? error.message : 'The X scan bridge could not start.';
+    const detail = error instanceof Error ? error.message : 'The scan could not start.';
     await update(current => ({ ...current, scan: { ...current.scan, status: 'error', tabId: null, error: detail } }));
     throw error;
   }

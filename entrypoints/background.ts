@@ -4,12 +4,12 @@ import { queueExecutionAllowed } from '../lib/autopilot';
 import { localDayKey } from '../lib/scheduler';
 import { sendWhenContentReady } from '../lib/managed-tab';
 import { createSerialExecutor } from '../lib/serial';
-import { assertAutopilotStartAllowed, updateSettingsSafely } from '../lib/settings';
+import { assertAutopilotStartAllowed, updateSettingsSafely, acceptTrimConsent } from '../lib/settings';
 import { startScan, stopScan } from '../lib/scan';
 import { parseBackup } from '../lib/backup';
 import type { ExtensionMessage, ExtensionResponse } from '../lib/messages';
 import { isFollowingUrl, isProfileUrl } from '../lib/page-utils';
-import { readState, mergeAccounts, queueApprovedCuts, updateState, writeState } from '../lib/storage';
+import { readState, mergeAccounts, queueApprovedCuts, triageAccount, syncQueue, updateState, writeState } from '../lib/storage';
 import type { Account, AppState } from '../lib/types';
 import type { ProfileActionResult } from '../lib/autopilot';
 
@@ -47,7 +47,7 @@ async function handle(message: ExtensionMessage, sender: chrome.runtime.MessageS
       }
       case 'scan:start': {
         const tab = await activeFollowingTab(message.tabId ?? sender.tab?.id);
-        if (!tab.id || !tab.url || !isFollowingUrl(tab.url)) throw new Error('Open https://x.com/<your-handle>/following before scanning.');
+        if (!tab.id || !tab.url || !isFollowingUrl(tab.url)) throw new Error('Open your Following page on X before scanning.');
         const state = await startScan({
           tabId: tab.id,
           update: updater => updateState(updater),
@@ -76,16 +76,12 @@ async function handle(message: ExtensionMessage, sender: chrome.runtime.MessageS
       }));
       case 'account:triage': return updateState(current => ({
         ...current,
-        accounts: current.accounts.map(account => account.handle !== message.handle.toLowerCase() ? account : {
-          ...account, verdict: message.verdict ?? account.verdict,
-          whitelisted: message.whitelisted ?? account.whitelisted,
-          aiReason: message.verdict && message.verdict !== account.verdict ? undefined : account.aiReason,
-        }),
+        accounts: current.accounts.map(account => account.handle !== message.handle.toLowerCase() ? account : triageAccount(account, message.verdict, message.whitelisted)),
         onboarding: { ...current.onboarding, curated: true },
       }));
       case 'accounts:bulk-triage': {
-        const handles = new Set(message.handles);
-        return updateState(current => ({ ...current, accounts: current.accounts.map(account => handles.has(account.handle) ? { ...account, verdict: message.verdict, aiReason: undefined } : account), onboarding: { ...current.onboarding, curated: true } }));
+        const handles = new Set(message.handles.map(handle => handle.toLowerCase()));
+        return updateState(current => ({ ...current, accounts: current.accounts.map(account => handles.has(account.handle) ? triageAccount(account, message.verdict) : account), onboarding: { ...current.onboarding, curated: true } }));
       }
       case 'accounts:verdicts': {
         const incoming = new Map(message.verdicts.map(item => [item.handle.toLowerCase(), item]));
@@ -95,6 +91,7 @@ async function handle(message: ExtensionMessage, sender: chrome.runtime.MessageS
         }), onboarding: { ...current.onboarding, curated: current.onboarding.curated || message.verdicts.length > 0 } }));
       }
       case 'onboarding:dismiss': return updateState(current => ({ ...current, onboarding: { ...current.onboarding, dismissed: true } }));
+      case 'trim:consent': return updateState(current => acceptTrimConsent(current));
       case 'settings:update': return updateState(state => updateSettingsSafely(state, message.settings));
       case 'autopilot:queue': return updateState(current => queueApprovedCuts(current));
       case 'autopilot:start': {
@@ -163,11 +160,11 @@ async function runNextAction() {
     const currentTab = await chrome.tabs.get(tab.id);
     if (!isProfileUrl(currentTab.url, account.handle)) throw new Error('The managed tab left the intended profile. No click was attempted.');
     const result = await sendWhenContentReady<ProfileActionResult>({
-      send: () => chrome.tabs.sendMessage(tab.id, { type: 'autopilot:execute', dryRun: state.settings.dryRun, handle: account.handle } satisfies ExtensionMessage),
+      send: () => chrome.tabs.sendMessage(tab.id, { type: 'autopilot:execute', dryRun: state.settings.simulationMode, handle: account.handle } satisfies ExtensionMessage),
       wait: settle,
     });
     const next = applyActionResult(state, account, result ?? { status: 'skipped', detail: 'No response from the X action bridge.' }, Date.now(), Math.random);
-    await writeState(next);
+    await writeState(syncQueue(next));
     await ensureAlarm();
   } catch (error) {
     const detail = error instanceof Error ? error.message : 'Autopilot stopped before the action.';

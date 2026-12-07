@@ -20,7 +20,7 @@ export const PROVIDER_PRESETS = {
 export function providerPermissionOrigin(settings: AISettings): string {
   const origin = new URL(settings.endpoint).origin;
   if (!['https://openrouter.ai', 'https://api.openai.com', 'https://generativelanguage.googleapis.com', 'http://localhost', 'http://127.0.0.1'].some(allowed => origin === allowed || origin.startsWith(`${allowed}:`))) {
-    throw new Error('Choose an allowed provider endpoint. Custom origins are not requested.');
+    throw new Error('Choose one of the supported providers.');
   }
   return `${origin}/*`;
 }
@@ -30,7 +30,7 @@ export async function ensureProviderPermission(settings: AISettings): Promise<vo
   const origin = providerPermissionOrigin(settings);
   const granted = await chrome.permissions.contains({ origins: [origin] });
   if (!granted && !(await chrome.permissions.request({ origins: [origin] }))) {
-    throw new Error('Provider access was not granted. Auto-scoring was not started.');
+    throw new Error('Provider access was not granted, so sorting did not start.');
   }
 }
 
@@ -43,7 +43,7 @@ function providerContent(payload: unknown): string {
   const content = (payload as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0]?.message?.content;
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) return content.map(part => typeof part === 'object' && part && 'text' in part ? String(part.text) : '').join('');
-  throw new Error('Provider returned no chat completion content.');
+  throw new Error('Your provider sent an empty reply.');
 }
 
 /** OpenAI-compatible browser request, with no Bonsai server or hidden proxy. */
@@ -52,7 +52,7 @@ export async function scoreWithByok({ accounts, settings, fetcher = fetch, onPro
   const all: AIVerdict[] = [];
   onProgress?.(0, accounts.length);
   for (let start = 0; start < accounts.length; start += 40) {
-    if (signal?.aborted) throw new DOMException('Auto-scoring cancelled.', 'AbortError');
+    if (signal?.aborted) throw new DOMException('Sorting cancelled.', 'AbortError');
     const chunk = accounts.slice(start, start + 40);
     const prompt = buildCurationPrompt(chunk, settings.preset, settings.customRules);
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -70,7 +70,7 @@ export async function scoreWithByok({ accounts, settings, fetcher = fetch, onPro
       throw new Error(detail || `${PROVIDER_PRESETS[settings.provider].label} returned HTTP ${response.status}.`);
     }
     const parsed = extractAIVerdicts(providerContent(payload), new Set(chunk.map(account => account.handle)));
-    if (!parsed.verdicts.length) throw new Error(parsed.errors[0] || 'Provider returned no usable verdicts for this batch.');
+    if (!parsed.verdicts.length) throw new Error(parsed.errors[0] || 'Your provider sent no usable suggestions.');
     all.push(...parsed.verdicts);
     onProgress?.(Math.min(start + chunk.length, accounts.length), accounts.length);
   }

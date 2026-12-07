@@ -1,23 +1,64 @@
-import { BadgeCheck, Check, Scissors, Shield, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, BadgeCheck, Check, Lock, Scissors, ShieldCheck, Undo2 } from 'lucide-react';
 import type { Account } from '../../../lib/types';
-import { Avatar, Badge, formatCompact } from '../components/ui';
+import { Avatar, Badge, SegButton, Segmented, formatCompact } from './ui';
 
-export function AccountCard({ account, selected, onSelect, onVerdict, onWhitelist }: { account: Account; selected: boolean; onSelect: () => void; onVerdict: (verdict: Account['verdict']) => void; onWhitelist: () => void }) {
-  return <article className={`account-card ${selected ? 'is-selected' : ''}`} onClick={onSelect} data-handle={account.handle} aria-label={`${account.displayName}, @${account.handle}`}>
-    <div className="account-main">
-      <Avatar handle={account.handle} name={account.displayName} src={account.avatarUrl} />
-      <div className="account-identity"><div className="account-name-row"><a href={`https://x.com/${account.handle}`} target="_blank" rel="noreferrer" onClick={event => event.stopPropagation()}>{account.displayName}</a>{account.isBlueVerified && <BadgeCheck size={14} className="verified" aria-label="Verified" />}{account.whitelisted && <span title="Protected from Autopilot"><ShieldCheck size={14} className="protected" /></span>}</div><span className="account-handle">@{account.handle}</span></div>
-      <Badge tone={account.verdict === 'unscored' ? 'neutral' : account.verdict}>{account.whitelisted ? 'Protected' : account.verdict}</Badge>
-    </div>
-    {account.bio ? <p className="account-bio">{account.bio}</p> : <p className="account-bio is-empty">No bio</p>}
-    <div className="account-meta"><span><strong>{formatCompact(account.followersCount)}</strong> followers</span><i /><span><strong>{formatCompact(account.statusesCount)}</strong> posts</span>{account.sources.includes('graphql') && <span className="enriched">Enriched</span>}</div>
-    {account.aiReason && <p className="account-reason">{account.aiReason}</p>}
-    <div className="account-actions" onClick={event => event.stopPropagation()}>
-      <div className="verdict-actions">
-        <button className={account.verdict === 'keep' ? 'selected keep' : ''} aria-label={`Keep @${account.handle}`} aria-pressed={account.verdict === 'keep'} onClick={() => onVerdict(account.verdict === 'keep' ? 'unscored' : 'keep')}><Check size={13} />Keep</button>
-        <button className={account.verdict === 'cut' ? 'selected cut' : ''} aria-label={`Cut @${account.handle}`} aria-pressed={account.verdict === 'cut'} onClick={() => onVerdict(account.verdict === 'cut' ? 'unscored' : 'cut')}><Scissors size={13} />Cut</button>
+function aiLabel(account: Account): string | null {
+  if (!account.aiReason) return null;
+  if (account.verdict === 'cut') return `AI: Cut · ${account.aiReason}`;
+  if (account.verdict === 'keep') return `AI: Keep · ${account.aiReason}`;
+  return null;
+}
+
+export function AccountCard({ account, onKeep, onCut, onLock, onRestore }: {
+  account: Account;
+  onKeep: () => void;
+  onCut: () => void;
+  onLock: () => void;
+  onRestore: () => void;
+}) {
+  const suggestion = aiLabel(account);
+  const needsEye = !account.bio.trim() || account.statusesCount === 0;
+  const protectedAccount = account.whitelisted || account.followsYou;
+  const inReview = account.status === 'to_review';
+  const tag = account.followsYou
+    ? <Badge tone="keep"><Lock size={10} />Follows you · locked</Badge>
+    : account.whitelisted ? <Badge tone="keep"><ShieldCheck size={10} />Locked</Badge>
+      : account.status === 'done' ? <Badge tone="neutral">Trimmed</Badge>
+        : account.status === 'kept' ? <Badge tone="keep">Kept</Badge>
+          : null;
+
+  return <article className="trim-card" data-handle={account.handle} aria-label={`${account.displayName}, @${account.handle}`}>
+    <div className="trim-card-main">
+      <Avatar handle={account.handle} name={account.displayName} src={account.avatarUrl} size={38} />
+      <div className="trim-identity">
+        <div className="trim-name-row">
+          <span className="trim-name">{account.displayName}</span>
+          {account.isBlueVerified && <BadgeCheck size={13} className="verified" aria-label="Verified" />}
+        </div>
+        <span className="trim-handle">@{account.handle}</span>
+        <p className={`trim-bio ${account.bio ? '' : 'is-empty'}`}>{account.bio || 'No bio'}</p>
+        <div className="trim-meta">
+          <span><strong>{formatCompact(account.followersCount)}</strong> followers</span>
+          <i />
+          <span><strong>{formatCompact(account.statusesCount)}</strong> posts</span>
+        </div>
+        <div className="trim-tags">
+          {tag}
+          {needsEye && inReview && <Badge tone="unsure">Needs your eye</Badge>}
+          {suggestion && <Badge tone={account.verdict === 'cut' ? 'cut' : 'keep'}>{suggestion}</Badge>}
+        </div>
       </div>
-      <button className={`whitelist-button ${account.whitelisted ? 'selected' : ''}`} aria-label={`${account.whitelisted ? 'Remove protection for' : 'Whitelist'} @${account.handle}`} aria-pressed={account.whitelisted} title={account.whitelisted ? 'Remove whitelist protection (3)' : 'Whitelist account (3)'} onClick={onWhitelist}><Shield size={13} />{account.whitelisted ? 'Protected' : 'Protect'}</button>
     </div>
+
+    {inReview && <Segmented className="trim-actions" label={`Decide @${account.handle}`}>
+      <SegButton active={account.status === 'kept'} tone="keep" onClick={onKeep} label={`Keep @${account.handle}`}><Check size={12} />Keep</SegButton>
+      <SegButton active={account.status === 'queued'} tone="cut" onClick={onCut} label={`Cut @${account.handle}`}><Scissors size={12} />Cut</SegButton>
+      <SegButton active={protectedAccount} tone="plain" onClick={onLock} label={`Lock @${account.handle}`}><Lock size={12} />Lock</SegButton>
+    </Segmented>}
+
+    {!inReview && <div className="trim-secondary">
+      <button type="button" className="text-button" onClick={onRestore}><Undo2 size={12} />Move back to review</button>
+      {account.status === 'done' && <a className="text-button" href={`https://x.com/${account.handle}`} target="_blank" rel="noreferrer">Open on X <ArrowUpRight size={11} /></a>}
+    </div>}
   </article>;
 }

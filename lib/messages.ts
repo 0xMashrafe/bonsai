@@ -11,6 +11,7 @@ export type ExtensionMessage =
   | { type: 'accounts:bulk-triage'; handles: string[]; verdict: Verdict }
   | { type: 'accounts:verdicts'; verdicts: { handle: string; verdict: Verdict; reason: string }[] }
   | { type: 'onboarding:dismiss' }
+  | { type: 'trim:consent' }
   | { type: 'settings:update'; settings: Settings }
   | { type: 'autopilot:queue' }
   | { type: 'autopilot:start' }

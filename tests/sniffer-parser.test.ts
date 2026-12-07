@@ -68,6 +68,52 @@ describe('parseGraphQLUsers', () => {
     expect(result[0]).toMatchObject({ handle: 'sameperson', followersCount: 9000 });
   });
 
+
+  it('reads the current X user schema for bio, counts and follows-you', () => {
+    const payload = {
+      data: {
+        user: {
+          result: {
+            __typename: 'User',
+            rest_id: '9001',
+            core: { screen_name: 'CurrentShape', name: 'Current Shape', created_at: '2024-02-02T00:00:00Z' },
+            profile_bio: { description: 'Local-first tools and quiet software.' },
+            avatar: { image_url: 'https://img.example/current.jpg' },
+            relationship_counts: { followers: 1234, following: 321 },
+            legacy: { statuses_count: 456 },
+            relationship_perspectives: { followed_by: true },
+            verification: { verified: true },
+          },
+        },
+      },
+    };
+    expect(parseGraphQLUsers(payload)).toEqual([
+      expect.objectContaining({
+        handle: 'currentshape',
+        displayName: 'Current Shape',
+        bio: 'Local-first tools and quiet software.',
+        avatarUrl: 'https://img.example/current.jpg',
+        followersCount: 1234,
+        followingCount: 321,
+        statusesCount: 456,
+        followsYou: true,
+        isBlueVerified: true,
+        source: 'graphql',
+      }),
+    ]);
+  });
+
+  it('keeps a real zero from a current schema count', () => {
+    const payload = { user_results: { result: {
+      core: { screen_name: 'zero_user', name: 'Zero' },
+      profile_bio: { description: '' },
+      relationship_counts: { followers: 0, following: 0 },
+      legacy: { statuses_count: 0 },
+      relationship_perspectives: { followed_by: false },
+    } } };
+    expect(parseGraphQLUsers(payload)[0]).toMatchObject({ handle: 'zero_user', followersCount: 0, followingCount: 0, statusesCount: 0, followsYou: false });
+  });
+
   it('supports newer core/profile shapes without throwing on nulls', () => {
     const payload = {
       data: {

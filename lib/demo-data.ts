@@ -12,12 +12,17 @@ const profiles = [
 ] as const;
 
 export function createDemoAccounts(now = Date.now()): Account[] {
-  return profiles.map((profile, index) => ({
-    id: profile[0], handle: profile[0], displayName: profile[1], bio: profile[2],
-    avatarUrl: '', followersCount: profile[3], statusesCount: profile[4],
-    followingCount: 240 + index * 83, createdAt: '2019-04-12', isBlueVerified: profile[5],
-    followsYou: profile[6], sources: index % 3 === 0 ? ['graphql', 'dom'] : ['graphql'],
-    capturedAt: now - 50_000, lastSeenAt: now - index * 1800,
-    verdict: profile[7], aiReason: profile[8], whitelisted: index === 3 || index === 7,
-  }));
+  return profiles.map((profile, index) => {
+    const followsYou = profile[6];
+    const verdict = profile[7];
+    const status = followsYou ? 'mutual' : index === 3 ? 'kept' : verdict === 'cut' ? 'queued' : 'to_review';
+    return {
+      id: profile[0], handle: profile[0], displayName: profile[1], bio: profile[2],
+      avatarUrl: '', followersCount: profile[3], statusesCount: profile[4],
+      followingCount: 240 + index * 83, createdAt: '2019-04-12', isBlueVerified: profile[5],
+      followsYou, sources: index % 3 === 0 ? ['graphql', 'dom'] : ['graphql'],
+      capturedAt: now - 50_000, lastSeenAt: now - index * 1800,
+      status, verdict, aiReason: profile[8], whitelisted: index === 3 || index === 7,
+    };
+  });
 }

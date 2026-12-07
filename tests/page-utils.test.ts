@@ -3,7 +3,7 @@ import { extractDomAccounts, isFollowingUrl, isProfileUrl, normalizeXHandle } fr
 
 describe('Following page DOM fallback', () => {
   beforeEach(() => {
-    document.body.innerHTML = '<div data-testid="UserCell"><a href="/Builder"><img src="https://img.example/a.jpg" alt=""><div>Builder Person</div><div>@Builder</div></a><div data-testid="UserDescription">Building local tools.</div><span data-testid="userFollowIndicator">Follows you</span></div><div data-testid="UserCell"><a href="/Second_User">Second<span>@Second_User</span></a></div>';
+    document.body.innerHTML = '<div data-testid="UserCell"><a href="/Builder"><img src="https://img.example/a.jpg" alt=""><div>Builder Person</div><div>@Builder</div></a><div data-testid="UserDescription">Building local tools.</div><span data-testid="userFollowIndicator">Follows you</span></div><div data-testid="UserCell"><a href="/Second_User">Second<span>@Second_User</span></a></div><div data-testid="UserCell"><a href="/Plain_Bio"><div>Plain Bio Person</div><div>@Plain_Bio</div></a><div dir="auto">A bio that only appears in the page.</div></div>';
   });
 
   it('accepts only a profile Following route', () => {
@@ -16,9 +16,10 @@ describe('Following page DOM fallback', () => {
 
   it('reads visible cells, profile links, bios, and mutual indicators', () => {
     const users = extractDomAccounts(document);
-    expect(users).toHaveLength(2);
+    expect(users).toHaveLength(3);
     expect(users[0]).toMatchObject({ handle: 'builder', displayName: 'Builder Person', bio: 'Building local tools.', followsYou: true, source: 'dom' });
-    expect(users[1]).toMatchObject({ handle: 'second_user', followsYou: false });
+    expect(users[1]).toMatchObject({ handle: 'second_user', followsYou: false, bio: '' });
+    expect(users[2]).toMatchObject({ handle: 'plain_bio', bio: 'A bio that only appears in the page.' });
   });
 
   it('rejects reserved X routes and invalid handles', () => {

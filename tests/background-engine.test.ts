@@ -13,7 +13,8 @@ describe('durable action result reducer', () => {
   it('records dry runs, unlocks Live Mode prerequisite, but does not spend an unfollow budget', () => {
     const next = applyActionResult(running, account, { status: 'dry-run', detail: 'No click' }, now, () => 0.5);
     expect(next.history[0]).toMatchObject({ handle: 'builder', action: 'dry-run', dryRun: true });
-    expect(next.onboarding.dryRun).toBe(true);
+    expect(next.onboarding.practiced).toBe(true);
+    expect(next.accounts[0]?.status).toBe('done');
     expect(next.autopilot.actionsToday).toBe(0);
     expect(next.autopilot.actionTimestamps).toEqual([]);
     expect(next.autopilot.queue).toEqual([]);
@@ -21,7 +22,7 @@ describe('durable action result reducer', () => {
   });
 
   it('records verified unfollows, spends budgets exactly once, and schedules the next queue item', () => {
-    const state = { ...running, autopilot: { ...running.autopilot, queue: ['builder', 'next'], totalQueued: 2 } };
+    const state = { ...running, accounts: [account, { ...account, id: 'next', handle: 'next' }], autopilot: { ...running.autopilot, queue: ['builder', 'next'], totalQueued: 2 } };
     const next = applyActionResult(state, account, { status: 'unfollowed', detail: 'Verified' }, now, () => 0.5);
     expect(next.history[0]!.action).toBe('unfollowed');
     expect(next.autopilot.actionsToday).toBe(1);
@@ -50,9 +51,11 @@ describe('durable action result reducer', () => {
     expect(second.autopilot.consecutiveFailures).toBe(2);
   });
 
-  it('records a skipped Dry Run as part of the dry-run ledger', () => {
-    const next = applyActionResult(running, account, { status: 'skipped', detail: 'Control missing' }, now, () => 0.5);
+  it('records a skipped practice run as part of the practice ledger', () => {
+    const practice = { ...running, settings: { ...running.settings, simulationMode: true } };
+    const next = applyActionResult(practice, account, { status: 'skipped', detail: 'Control missing' }, now, () => 0.5);
     expect(next.history[0]).toMatchObject({ action: 'skipped', dryRun: true });
+    expect(next.accounts[0]?.status).toBe('to_review');
   });
 
   it('chooses randomized daily budgets at preset boundaries', () => {

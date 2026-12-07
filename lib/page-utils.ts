@@ -40,6 +40,21 @@ function displayNameFor(link: HTMLAnchorElement, handle: string): string {
   return labelled || directText || link.textContent?.split('@')[0]?.trim() || `@${handle}`;
 }
 
+function bioFor(cell: HTMLElement, handle: string): string {
+  const labelled = cell.querySelector<HTMLElement>('[data-testid="UserDescription"], [data-testid*="description" i]')?.textContent?.trim();
+  if (labelled) return labelled.replace(/\s+/g, ' ');
+  const candidates = [...cell.querySelectorAll<HTMLElement>('div[dir="auto"], span[dir="auto"]')]
+    .filter(element => !element.closest('a[href]'))
+    .map(element => (element.textContent ?? '').trim().replace(/\s+/g, ' '))
+    .filter(value => value.length > 1
+      && !value.startsWith('@')
+      && !value.toLowerCase().includes(`@${handle}`)
+      && !/^follows you$/i.test(value)
+      && !/^following$/i.test(value)
+      && !/^follow$/i.test(value));
+  return candidates.sort((left, right) => right.length - left.length)[0] ?? '';
+}
+
 export function extractDomAccounts(root: ParentNode = document): CapturedAccount[] {
   const accounts = new Map<string, CapturedAccount>();
   root.querySelectorAll<HTMLElement>(X_SELECTORS.userCell).forEach(cell => {
@@ -48,9 +63,8 @@ export function extractDomAccounts(root: ParentNode = document): CapturedAccount
     if (!link) return;
     const handle = normalizeXHandle(link.getAttribute('href') || link.href);
     if (!handle) return;
-    const bio = cell.querySelector<HTMLElement>('[data-testid="UserDescription"], [data-testid*="description" i]')?.textContent?.trim() ?? '';
     accounts.set(handle, {
-      handle, displayName: displayNameFor(link, handle), bio,
+      handle, displayName: displayNameFor(link, handle), bio: bioFor(cell, handle),
       avatarUrl: cell.querySelector<HTMLImageElement>('img')?.currentSrc || cell.querySelector<HTMLImageElement>('img')?.src || '',
       followersCount: 0, followingCount: 0, statusesCount: 0, createdAt: '', isBlueVerified: Boolean(cell.querySelector('[data-testid="icon-verified"], svg[aria-label*="Verified" i]')),
       followsYou: Boolean(cell.querySelector(X_SELECTORS.followIndicator)), source: 'dom',

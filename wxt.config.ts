@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'wxt';
+
+const { version } = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { version: string };
 
 const toolbarIcons = {
   16: '/icon/16.png',
@@ -13,10 +17,10 @@ const toolbarIcons = {
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifest: {
-    name: 'Bonsai — Feed curation studio',
+    name: 'Bonsai',
     short_name: 'Bonsai',
-    description: 'Curate your X following graph locally, thoughtfully, and at your own pace.',
-    version: '0.1.0',
+    description: 'A local-first side panel for curating your X following list, slowly and safely.',
+    version,
     minimum_chrome_version: '114',
     permissions: ['storage', 'alarms', 'tabs', 'sidePanel'],
     host_permissions: ['https://x.com/*'],

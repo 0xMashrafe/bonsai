@@ -10,7 +10,7 @@ describe('circuit breaker', () => {
     expect(once.consecutiveFailures).toBe(1);
     const twice = reduceCircuitBreaker(once, { type: 'verification-failed' }, now + 1000);
     expect(twice).toMatchObject({ status: 'locked', lockedUntil: now + 1000 + 86_400_000 });
-    expect(twice.reason).toMatch(/verification/i);
+    expect(twice.reason).toMatch(/expected result/i);
   });
 
   it('locks immediately on a toast/rate limit and success resets only failure streaks', () => {

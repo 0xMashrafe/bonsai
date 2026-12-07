@@ -1,12 +1,14 @@
 import { reduceCircuitBreaker } from './circuit-breaker';
 import { computeNextAction, localDayKey } from './scheduler';
+import { recordCleaningDay } from './progress';
+import { syncQueue } from './storage';
 import type { Account, AppState, AutopilotStatus, HistoryEntry, SafetyPreset } from './types';
 import type { ProfileActionResult } from './autopilot';
 
 export function randomDailyTarget(preset: SafetyPreset, random: () => number): number {
   if (preset === 'ultra-safe') return Math.floor(22 + random() * 7);
   if (preset === 'balanced') return Math.floor(34 + random() * 9);
-  return 38;
+  return 40;
 }
 
 function historyFor(account: Account, result: ProfileActionResult, now: number, dryRun: boolean): HistoryEntry {
@@ -31,7 +33,19 @@ export function applyActionResult(state: AppState, account: Account, result: Pro
       : randomDailyTarget(next.settings.preset, random);
   }
   next.autopilot.queue = next.autopilot.queue.filter(handle => handle !== account.handle);
-  next.history.unshift(historyFor(account, result, now, state.settings.dryRun));
+  const moved = next.accounts.find(item => item.handle === account.handle);
+  if (moved) {
+    if (result.status === 'dry-run' || result.status === 'unfollowed') {
+      moved.status = 'done';
+      if (result.status === 'unfollowed' && !state.settings.simulationMode) moved.trimmedAt = now;
+    }
+    else if (moved.status === 'queued') moved.status = 'to_review';
+  }
+  next.history.unshift(historyFor(account, result, now, result.status === 'dry-run' || state.settings.simulationMode));
+  if (result.status === 'unfollowed' && !state.settings.simulationMode) {
+    next.cleaningLog = recordCleaningDay(next.cleaningLog, day);
+    next.totalTrimmed = Math.max(0, Math.floor(next.totalTrimmed ?? 0)) + 1;
+  }
   next.history = next.history.slice(0, 2000);
   next.activity.unshift({ id: `activity-${now}-${account.handle}`, timestamp: now, message: `@${account.handle} · ${result.detail}`, tone: result.status === 'unfollowed' || result.status === 'dry-run' ? 'success' : result.status === 'skipped' ? 'neutral' : 'warning' });
   next.activity = next.activity.slice(0, 120);
@@ -41,7 +55,7 @@ export function applyActionResult(state: AppState, account: Account, result: Pro
     next.autopilot.actionsToday += 1;
     next.autopilot.actionTimestamps = [...next.autopilot.actionTimestamps, now].filter(timestamp => now - timestamp < 3_600_000);
   }
-  if (result.status === 'dry-run') next.onboarding.dryRun = true;
+  if (result.status === 'dry-run') next.onboarding.practiced = true;
 
   const event = result.status === 'toast-error' ? { type: 'toast-error' as const, message: result.detail }
     : result.status === 'verification-failed' ? { type: 'verification-failed' as const }
@@ -69,5 +83,5 @@ export function applyActionResult(state: AppState, account: Account, result: Pro
     });
     next.autopilot.nextActionAt = decision.at;
   }
-  return next;
+  return syncQueue(next);
 }

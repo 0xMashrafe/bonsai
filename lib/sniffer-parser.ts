@@ -5,30 +5,52 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
     ? value as Record<string, unknown>
     : null;
 
-const text = (value: unknown): string => typeof value === 'string' ? value : '';
-const count = (value: unknown): number => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0;
+const text = (value: unknown): string => typeof value === 'string' ? value.trim() : '';
+const firstText = (...values: unknown[]): string => {
+  for (const value of values) {
+    const found = text(value);
+    if (found) return found;
+  }
+  return '';
+};
+const firstCount = (...values: unknown[]): number => {
+  for (const value of values) {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return Math.floor(value);
+  }
+  return 0;
+};
 const bool = (value: unknown): boolean => value === true;
 
 function toAccount(candidate: Record<string, unknown>): CapturedAccount | null {
   const legacy = asRecord(candidate.legacy) ?? {};
   const core = asRecord(candidate.core) ?? {};
   const avatar = asRecord(candidate.avatar) ?? {};
+  const profileBio = asRecord(candidate.profile_bio) ?? {};
   const verification = asRecord(candidate.verification) ?? {};
-  const handle = text(legacy.screen_name || core.screen_name).replace(/^@/, '').toLowerCase();
+  const relationshipCounts = asRecord(candidate.relationship_counts) ?? {};
+  const tweetCounts = asRecord(candidate.tweet_counts) ?? {};
+  const perspectives = asRecord(candidate.relationship_perspectives) ?? {};
+  const relationship = asRecord(candidate.relationship) ?? {};
+  const handle = firstText(core.screen_name, legacy.screen_name, candidate.screen_name).replace(/^@/, '').toLowerCase();
   if (!handle || !/^[a-z0-9_]{1,15}$/.test(handle)) return null;
 
   return {
     restId: text(candidate.rest_id || candidate.id) || undefined,
     handle,
-    displayName: text(legacy.name || core.name) || `@${handle}`,
-    bio: text(legacy.description || asRecord(candidate.profile)?.description),
-    avatarUrl: text(legacy.profile_image_url_https || avatar.image_url).replace(/http:\/\//, 'https://'),
-    followersCount: count(legacy.followers_count || asRecord(candidate.relationship_counts)?.followers),
-    followingCount: count(legacy.friends_count || legacy.following_count || asRecord(candidate.relationship_counts)?.following),
-    statusesCount: count(legacy.statuses_count || asRecord(candidate.tweet_counts)?.tweets),
-    createdAt: text(legacy.created_at || core.created_at),
-    isBlueVerified: bool(candidate.is_blue_verified) || bool(verification.verified) || bool(candidate.verified),
-    followsYou: bool(legacy.followed_by || asRecord(candidate.relationship)?.followed_by),
+    displayName: firstText(core.name, legacy.name, candidate.name) || `@${handle}`,
+    bio: firstText(
+      profileBio.description,
+      legacy.description,
+      asRecord(candidate.profile)?.description,
+      candidate.description,
+    ),
+    avatarUrl: firstText(avatar.image_url, legacy.profile_image_url_https, candidate.profile_image_url_https).replace(/^http:\/\//, 'https://'),
+    followersCount: firstCount(relationshipCounts.followers, legacy.followers_count, candidate.followers_count),
+    followingCount: firstCount(relationshipCounts.following, legacy.friends_count, legacy.following_count, candidate.friends_count, candidate.following_count),
+    statusesCount: firstCount(legacy.statuses_count, relationshipCounts.statuses, relationshipCounts.tweets, tweetCounts.tweets, candidate.statuses_count),
+    createdAt: firstText(core.created_at, legacy.created_at, candidate.created_at),
+    isBlueVerified: bool(candidate.is_blue_verified) || bool(verification.verified) || bool(candidate.verified) || bool(legacy.verified),
+    followsYou: bool(perspectives.followed_by) || bool(relationship.followed_by) || bool(legacy.followed_by) || bool(candidate.followed_by),
     source: 'graphql',
   };
 }

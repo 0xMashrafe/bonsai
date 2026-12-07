@@ -4,12 +4,12 @@ import { queueExecutionAllowed } from '../lib/autopilot';
 import { localDayKey } from '../lib/scheduler';
 import { sendWhenContentReady } from '../lib/managed-tab';
 import { createSerialExecutor } from '../lib/serial';
-import { assertAutopilotStartAllowed, updateSettingsSafely } from '../lib/settings';
-import { startScan, stopScan } from '../lib/scan';
+import { assertAutopilotStartAllowed, updateSettingsSafely, acceptTrimConsent } from '../lib/settings';
+import { resetScanForTab, startScan, stopScan } from '../lib/scan';
 import { parseBackup } from '../lib/backup';
 import type { ExtensionMessage, ExtensionResponse } from '../lib/messages';
 import { isFollowingUrl, isProfileUrl } from '../lib/page-utils';
-import { readState, mergeAccounts, queueApprovedCuts, updateState, writeState } from '../lib/storage';
+import { readState, mergeAccounts, queueApprovedCuts, triageAccount, syncQueue, unqueueAccounts, undoTrimmedAccount, updateState, writeState } from '../lib/storage';
 import type { Account, AppState } from '../lib/types';
 import type { ProfileActionResult } from '../lib/autopilot';
 
@@ -47,13 +47,22 @@ async function handle(message: ExtensionMessage, sender: chrome.runtime.MessageS
       }
       case 'scan:start': {
         const tab = await activeFollowingTab(message.tabId ?? sender.tab?.id);
-        if (!tab.id || !tab.url || !isFollowingUrl(tab.url)) throw new Error('Open https://x.com/<your-handle>/following before scanning.');
-        const state = await startScan({
-          tabId: tab.id,
+        if (!tab.id || !tab.url || !isFollowingUrl(tab.url)) throw new Error('Open your Following page on X before scanning.');
+        const current = await readState();
+        if (current.scan.status === 'scanning') {
+          await stopScan({
+            read: readState,
+            update: updater => updateState(updater),
+            sendStop: async tabId => { await chrome.tabs.sendMessage(tabId, { type: 'scan:stop' }); },
+          });
+        }
+        const sessionId = globalThis.crypto?.randomUUID?.() ?? `scan-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const knownHandles = current.accounts.map(account => account.handle);
+        return startScan({
+          tabId: tab.id, sessionId, knownHandles,
           update: updater => updateState(updater),
-          sendStart: async tabId => chrome.tabs.sendMessage(tabId, { type: 'scan:start' }),
+          sendStart: async (tabId, session, handles) => chrome.tabs.sendMessage(tabId, { type: 'scan:start', sessionId: session, knownHandles: handles } satisfies ExtensionMessage),
         });
-        return state;
       }
       case 'scan:stop': {
         const state = await stopScan({
@@ -63,29 +72,44 @@ async function handle(message: ExtensionMessage, sender: chrome.runtime.MessageS
         });
         return state;
       }
-      case 'scan:complete': return updateState(current => ({
-        ...current,
-        scan: { ...current.scan, status: 'complete', lastRunAt: Date.now(), staleScrolls: message.staleScrolls ?? current.scan.staleScrolls, error: null },
-        onboarding: { ...current.onboarding, scanned: current.accounts.length > 0 },
-      }));
+      case 'scan:progress': return updateState(current => (
+        current.scan.status !== 'scanning' || current.scan.sessionId !== message.sessionId ? current : {
+          ...current,
+          scan: { ...current.scan, found: message.found, newCount: message.newCount },
+        }
+      ));
+      case 'scan:complete': return updateState(current => (
+        current.scan.status !== 'scanning' || current.scan.sessionId !== message.sessionId ? current : {
+          ...current,
+          scan: {
+            ...current.scan, status: 'complete', lastRunAt: Date.now(), tabId: null,
+            found: message.found, newCount: message.newCount,
+            staleScrolls: message.staleScrolls ?? current.scan.staleScrolls, stopReason: message.reason ?? 'complete', error: null,
+          },
+          onboarding: { ...current.onboarding, scanned: current.accounts.length > 0 },
+        }
+      ));
+      case 'scan:interrupted': return updateState(current => (
+        current.scan.status !== 'scanning' || current.scan.sessionId !== message.sessionId ? current : {
+          ...current,
+          scan: { ...current.scan, status: 'idle', tabId: null, stopReason: message.reason === 'closed' ? 'closed' : 'navigation' },
+        }
+      ));
       case 'accounts:add': return updateState(current => ({
         ...current,
         accounts: mergeAccounts(current.accounts, message.users),
         scan: { ...current.scan, enrichmentActive: current.scan.enrichmentActive || message.users.some(user => user.source === 'graphql') },
         onboarding: { ...current.onboarding, scanned: current.onboarding.scanned || message.users.length > 0 },
       }));
+      case 'account:undo-trim': return updateState(current => undoTrimmedAccount(current, message.handle));
       case 'account:triage': return updateState(current => ({
         ...current,
-        accounts: current.accounts.map(account => account.handle !== message.handle.toLowerCase() ? account : {
-          ...account, verdict: message.verdict ?? account.verdict,
-          whitelisted: message.whitelisted ?? account.whitelisted,
-          aiReason: message.verdict && message.verdict !== account.verdict ? undefined : account.aiReason,
-        }),
+        accounts: current.accounts.map(account => account.handle !== message.handle.toLowerCase() ? account : triageAccount(account, message.verdict, message.whitelisted)),
         onboarding: { ...current.onboarding, curated: true },
       }));
       case 'accounts:bulk-triage': {
-        const handles = new Set(message.handles);
-        return updateState(current => ({ ...current, accounts: current.accounts.map(account => handles.has(account.handle) ? { ...account, verdict: message.verdict, aiReason: undefined } : account), onboarding: { ...current.onboarding, curated: true } }));
+        const handles = new Set(message.handles.map(handle => handle.toLowerCase()));
+        return updateState(current => ({ ...current, accounts: current.accounts.map(account => handles.has(account.handle) ? triageAccount(account, message.verdict) : account), onboarding: { ...current.onboarding, curated: true } }));
       }
       case 'accounts:verdicts': {
         const incoming = new Map(message.verdicts.map(item => [item.handle.toLowerCase(), item]));
@@ -95,10 +119,19 @@ async function handle(message: ExtensionMessage, sender: chrome.runtime.MessageS
         }), onboarding: { ...current.onboarding, curated: current.onboarding.curated || message.verdicts.length > 0 } }));
       }
       case 'onboarding:dismiss': return updateState(current => ({ ...current, onboarding: { ...current.onboarding, dismissed: true } }));
+      case 'trim:consent': return updateState(current => acceptTrimConsent(current));
       case 'settings:update': return updateState(state => updateSettingsSafely(state, message.settings));
-      case 'autopilot:queue': return updateState(current => queueApprovedCuts(current));
+      case 'autopilot:queue': return updateState(current => queueApprovedCuts(current, message.handles));
+      case 'accounts:unqueue': return updateState(current => unqueueAccounts(current, message.handles));
       case 'autopilot:start': {
-        const current = await readState();
+        let current = await readState();
+        if (current.scan.status === 'scanning') {
+          current = await stopScan({
+            read: readState,
+            update: updater => updateState(updater),
+            sendStop: async tabId => { await chrome.tabs.sendMessage(tabId, { type: 'scan:stop' }); },
+          });
+        }
         assertAutopilotStartAllowed(current);
         const now = Date.now();
         const next = await updateState(state => ({
@@ -163,11 +196,11 @@ async function runNextAction() {
     const currentTab = await chrome.tabs.get(tab.id);
     if (!isProfileUrl(currentTab.url, account.handle)) throw new Error('The managed tab left the intended profile. No click was attempted.');
     const result = await sendWhenContentReady<ProfileActionResult>({
-      send: () => chrome.tabs.sendMessage(tab.id, { type: 'autopilot:execute', dryRun: state.settings.dryRun, handle: account.handle } satisfies ExtensionMessage),
+      send: () => chrome.tabs.sendMessage(tab.id, { type: 'autopilot:execute', dryRun: state.settings.simulationMode, handle: account.handle } satisfies ExtensionMessage),
       wait: settle,
     });
     const next = applyActionResult(state, account, result ?? { status: 'skipped', detail: 'No response from the X action bridge.' }, Date.now(), Math.random);
-    await writeState(next);
+    await writeState(syncQueue(next));
     await ensureAlarm();
   } catch (error) {
     const detail = error instanceof Error ? error.message : 'Autopilot stopped before the action.';
@@ -199,6 +232,10 @@ export default defineBackground(() => {
     void ensureAlarm();
   });
   chrome.runtime.onStartup.addListener(() => void ensureAlarm());
+  chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+    if (changeInfo.status === 'loading' || changeInfo.url) void resetScanForTab(tabId, 'navigation', readState, updateState);
+  });
+  chrome.tabs.onRemoved.addListener(tabId => { void resetScanForTab(tabId, 'closed', readState, updateState); });
   chrome.alarms.onAlarm.addListener(alarm => { if (alarm.name === ALARM) void execute(runNextAction); });
   chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
     void execute(() => handle(message, sender)).then(sendResponse);

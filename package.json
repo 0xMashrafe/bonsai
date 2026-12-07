@@ -1,7 +1,7 @@
 {
   "name": "bonsai-feed-studio",
-  "version": "0.1.0",
-  "description": "A local-first studio for curating your X following graph.",
+  "version": "2.0.0",
+  "description": "A local-first Chrome side panel for curating your X following list.",
   "private": true,
   "type": "module",
   "license": "FSL-1.1-MIT",
@@ -24,12 +24,11 @@
     "package": "npm run zip && node scripts/package-web.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "5.3.0",
-    "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource-variable/inter-tight": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@tailwindcss/vite": "4.3.5",
     "@wxt-dev/module-react": "1.2.2",
-    "gsap": "^3.15.1",
-    "lenis": "^1.3.27",
+    "lenis": "^1.3.11",
     "lucide-react": "1.77.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -50,5 +49,13 @@
     "typescript": "5.9.3",
     "vite": "8.3.8",
     "vitest": "5.1.1"
+  },
+  "homepage": "https://bonsai-x.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/0xMashrafe/bonsai.git"
+  },
+  "bugs": {
+    "url": "https://github.com/0xMashrafe/bonsai/issues"
   }
 }

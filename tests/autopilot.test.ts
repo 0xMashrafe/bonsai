@@ -8,10 +8,11 @@ describe('autopilot preflight and DOM actions', () => {
   });
 
   it('rejects stale queue entries for newly protected accounts before any DOM click', () => {
-    const account = { ...Account, verdict: 'cut' as const };
+    const account = { ...Account, status: 'queued' as const, verdict: 'cut' as const };
     expect(queueExecutionAllowed(account, { ...DEFAULT_STATE, accounts: [account] })).toBe(true);
     expect(queueExecutionAllowed(account, { ...DEFAULT_STATE, accounts: [{ ...account, whitelisted: true }] })).toBe(false);
     expect(queueExecutionAllowed(account, { ...DEFAULT_STATE, accounts: [{ ...account, followsYou: true }] })).toBe(false);
+    expect(queueExecutionAllowed(account, { ...DEFAULT_STATE, accounts: [{ ...account, status: 'to_review' as const }] })).toBe(false);
   });
 
   it('does not click anything in Dry Run and requires the unfollow control', async () => {

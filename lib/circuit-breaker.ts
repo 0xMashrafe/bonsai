@@ -26,10 +26,10 @@ export function reduceCircuitBreaker(state: CircuitState, event: CircuitEvent, n
   if (event.type === 'tick') {
     return state.lockedUntil !== null && now >= state.lockedUntil ? { ...initialCircuitState } : state;
   }
-  if (event.type === 'toast-error') return lock(state, now, event.message || 'X reported an error or rate limit.');
+  if (event.type === 'toast-error') return lock(state, now, event.message || 'X reported an error or a rate limit.');
   if (event.type === 'verification-failed') {
     const failures = state.consecutiveFailures + 1;
-    if (failures >= 2) return lock({ ...state, consecutiveFailures: failures }, now, 'Two post-click verification checks failed.');
+    if (failures >= 2) return lock({ ...state, consecutiveFailures: failures }, now, 'X did not show the expected result twice, so Bonsai stopped.');
     return { ...state, consecutiveFailures: failures };
   }
   return { ...state, consecutiveFailures: 0 };

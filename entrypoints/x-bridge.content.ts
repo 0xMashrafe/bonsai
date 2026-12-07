@@ -2,6 +2,7 @@ import { defineContentScript } from '#imports';
 import { executeProfileAction } from '../lib/autopilot';
 import type { ExtensionMessage } from '../lib/messages';
 import { extractDomAccounts, isFollowingUrl } from '../lib/page-utils';
+import { startScanLoop, type ScanController, type ScanResult } from '../lib/scan-loop';
 import type { CapturedAccount } from '../lib/types';
 
 const wait = (milliseconds: number) => new Promise<void>(resolve => setTimeout(resolve, milliseconds));
@@ -11,11 +12,11 @@ export default defineContentScript({
   matches: ['https://x.com/*'],
   runAt: 'document_idle',
   main(ctx) {
-    let scanning = false;
-    const seen = new Set<string>();
+    let active: { sessionId: string; controller: ScanController } | null = null;
+    const sniffed = new Set<string>();
 
     const forward = (users: CapturedAccount[]) => {
-      users.forEach(user => seen.add(user.handle));
+      users.forEach(user => sniffed.add(user.handle.toLowerCase()));
       if (users.length) void chrome.runtime.sendMessage({ type: 'accounts:add', users } satisfies ExtensionMessage).catch(() => undefined);
     };
 
@@ -26,36 +27,62 @@ export default defineContentScript({
       forward(data.users as CapturedAccount[]);
     });
 
-    const collectDom = () => forward(extractDomAccounts(document));
-    const scan = async () => {
-      if (scanning) return;
-      scanning = true;
-      seen.clear();
-      let stale = 0;
-      let previousCount = 0;
-      try {
-        while (scanning && stale < 10 && isFollowingUrl(location.href)) {
-          await wait(random(1500, 3200));
-          collectDom();
-          stale = seen.size === previousCount ? stale + 1 : 0;
-          previousCount = seen.size;
-          if (!scanning) break;
-          window.scrollBy({ top: window.innerHeight * random(0.65, 1.05), behavior: 'smooth' });
-          await wait(random(1500, 3200));
-        }
-        collectDom();
-        if (scanning) void chrome.runtime.sendMessage({ type: 'scan:complete', staleScrolls: stale } satisfies ExtensionMessage).catch(() => undefined);
-      } finally { scanning = false; }
+    const collectDom = (): string[] => {
+      const users = extractDomAccounts(document);
+      forward(users);
+      return [...users.map(user => user.handle), ...sniffed];
     };
+
+    const finish = (sessionId: string, result: ScanResult) => {
+      if (active?.sessionId !== sessionId) return;
+      active = null;
+      if (result.reason === 'manual') return;
+      if (result.reason === 'left-following') {
+        void chrome.runtime.sendMessage({ type: 'scan:interrupted', sessionId, reason: 'left-following' } satisfies ExtensionMessage).catch(() => undefined);
+        return;
+      }
+      void chrome.runtime.sendMessage({
+        type: 'scan:complete', sessionId, found: result.found, newCount: result.newCount,
+        staleScrolls: result.staleScrolls, reason: result.reason,
+      } satisfies ExtensionMessage).catch(() => undefined);
+    };
+
+    const scan = (sessionId: string, knownHandles: string[]) => {
+      active?.controller.stop();
+      const controller = startScanLoop({
+        knownHandles,
+        collect: collectDom,
+        wait,
+        random: Math.random,
+        isFollowing: () => isFollowingUrl(location.href),
+        scrollMarker: () => window.scrollY,
+        scroll: () => window.scrollBy({ top: window.innerHeight * random(0.65, 1.05), behavior: 'smooth' }),
+        onProgress: progress => {
+          if (active?.sessionId !== sessionId) return;
+          void chrome.runtime.sendMessage({ type: 'scan:progress', sessionId, ...progress } satisfies ExtensionMessage).catch(() => undefined);
+        },
+      });
+      active = { sessionId, controller };
+      void controller.promise.then(result => finish(sessionId, result));
+    };
+
+    ctx.addEventListener(window, 'pagehide', () => {
+      const sessionId = active?.sessionId;
+      active?.controller.stop();
+      active = null;
+      if (sessionId) void chrome.runtime.sendMessage({ type: 'scan:interrupted', sessionId, reason: 'closed' } satisfies ExtensionMessage).catch(() => undefined);
+    });
 
     chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendResponse) => {
       if (message.type === 'scan:start') {
-        void scan();
+        if (!message.sessionId) return false;
+        scan(message.sessionId, message.knownHandles ?? []);
         sendResponse({ ok: true });
         return false;
       }
       if (message.type === 'scan:stop') {
-        scanning = false;
+        active?.controller.stop();
+        active = null;
         sendResponse({ ok: true });
         return false;
       }

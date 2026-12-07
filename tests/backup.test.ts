@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBackup, historyToCsv, parseBackup, sanitizeRestoredState } from '../lib/backup';
 import { DEFAULT_STATE } from '../lib/storage';
-import type { HistoryEntry } from '../lib/types';
+import type { Account, HistoryEntry } from '../lib/types';
 
 const entry: HistoryEntry = {
   id: '1', handle: 'threadfarmer', displayName: 'Thread, "Farmer"', avatarUrl: '',
@@ -9,8 +9,15 @@ const entry: HistoryEntry = {
   action: 'dry-run', timestamp: 1700000000000, dryRun: true,
 };
 
+const account = (handle: string, overrides: Partial<Account> = {}): Account => ({
+  id: handle, handle, displayName: handle, bio: '', avatarUrl: '', followersCount: 0,
+  followingCount: 0, statusesCount: 0, createdAt: '', isBlueVerified: false, followsYou: false,
+  sources: ['dom'], capturedAt: 1, lastSeenAt: 1, status: 'to_review', verdict: 'cut', whitelisted: false,
+  ...overrides,
+});
+
 describe('backup and export', () => {
-  it('round trips a versioned backup without exporting the API key by default', () => {
+  it('round trips a versioned backup without exporting the provider key by default', () => {
     const state = structuredClone(DEFAULT_STATE);
     state.settings.ai.apiKey = 'secret-never-export';
     state.history = [entry];
@@ -23,9 +30,9 @@ describe('backup and export', () => {
     expect(createBackup(state, { includeApiKey: true })).toContain('secret-never-export');
   });
 
-  it('rejects malformed or unsupported backups', () => {
-    expect(() => parseBackup('not json')).toThrow(/valid JSON/i);
-    expect(() => parseBackup('{"app":"other","version":9,"state":{}}')).toThrow(/Bonsai|version/i);
+  it('rejects malformed or unsupported backups with human messages', () => {
+    expect(() => parseBackup('not json')).toThrow(/could not be read/i);
+    expect(() => parseBackup('{"app":"other","version":9,"state":{}}')).toThrow(/Bonsai|supported/i);
   });
 
   it('escapes CSV cells, quotes, commas, and newlines', () => {
@@ -36,26 +43,27 @@ describe('backup and export', () => {
     expect(historyToCsv([entry])).toContain('"Engagement, bait"');
   });
 
-  it('rejects malformed handles, verdicts, and unsafe schedule values', () => {
+  it('rejects malformed handles, verdicts, and inbox states', () => {
     const state = structuredClone(DEFAULT_STATE);
-    state.accounts = [{ id: 'bad', handle: 'not-a-handle!', displayName: 'Bad', bio: '', avatarUrl: '', followersCount: 0, followingCount: 0, statusesCount: 0, createdAt: '', isBlueVerified: false, followsYou: false, sources: ['dom'], capturedAt: 1, lastSeenAt: 1, verdict: 'cut', whitelisted: false }];
+    state.accounts = [account('not-a-handle!')];
     expect(() => parseBackup(createBackup(state))).toThrow(/handle|account/i);
     state.accounts[0]!.handle = 'valid';
     state.accounts[0]!.verdict = 'maybe' as never;
-    expect(() => parseBackup(createBackup(state))).toThrow(/verdict/i);
+    expect(() => parseBackup(createBackup(state))).toThrow(/review state/i);
   });
 
   it('forces restored queues to stay paused and drops protected handles', () => {
     const state = structuredClone(DEFAULT_STATE);
     state.accounts = [
-      { id: 'a', handle: 'cutme', displayName: 'Cut', bio: '', avatarUrl: '', followersCount: 0, followingCount: 0, statusesCount: 0, createdAt: '', isBlueVerified: false, followsYou: false, sources: ['dom'], capturedAt: 1, lastSeenAt: 1, verdict: 'cut', whitelisted: false },
-      { id: 'b', handle: 'protected', displayName: 'Keep', bio: '', avatarUrl: '', followersCount: 0, followingCount: 0, statusesCount: 0, createdAt: '', isBlueVerified: false, followsYou: false, sources: ['dom'], capturedAt: 1, lastSeenAt: 1, verdict: 'cut', whitelisted: true },
+      account('cutme', { status: 'queued' }),
+      account('protected', { status: 'queued', whitelisted: true }),
     ];
     state.autopilot = { ...state.autopilot, status: 'running', queue: ['cutme', 'protected', 'unknown'], nextActionAt: 999999 };
     const restored = sanitizeRestoredState(state, 1000);
     expect(restored.autopilot.status).toBe('paused');
     expect(restored.autopilot.nextActionAt).toBeNull();
     expect(restored.autopilot.queue).toEqual(['cutme']);
+    expect(restored.accounts.find(item => item.handle === 'protected')?.status).toBe('kept');
   });
 
   it('neutralizes spreadsheet formulas in exported cells', () => {
@@ -65,15 +73,15 @@ describe('backup and export', () => {
     expect(csv).toContain("'@cmd");
   });
 
-  it('forces a fresh Dry Run and Live acknowledgement after restore', () => {
+  it('resets first-trim consent and forces Practice mode after restore', () => {
     const state = structuredClone(DEFAULT_STATE);
-    state.settings.dryRun = false;
-    state.settings.liveModeAcknowledged = true;
-    state.onboarding.dryRun = true;
+    state.settings.simulationMode = false;
+    state.settings.trimConsentAccepted = true;
+    state.onboarding.practiced = true;
     const restored = sanitizeRestoredState(state, 1000);
-    expect(restored.settings.dryRun).toBe(true);
-    expect(restored.settings.liveModeAcknowledged).toBe(false);
-    expect(restored.onboarding.dryRun).toBe(false);
+    expect(restored.settings.simulationMode).toBe(true);
+    expect(restored.settings.trimConsentAccepted).toBe(false);
+    expect(restored.onboarding.practiced).toBe(false);
   });
 
   it('rejects oversized imports before parsing', () => {

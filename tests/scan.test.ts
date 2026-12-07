@@ -6,7 +6,7 @@ describe('scan startup recovery', () => {
   it('marks the scan as failed when the content bridge cannot start', async () => {
     let stored = structuredClone(DEFAULT_STATE);
     await expect(startScan({
-      tabId: 42,
+      tabId: 42, sessionId: 'test-session', knownHandles: [],
       update: async updater => { stored = updater(stored); return stored; },
       sendStart: async () => { throw new Error('No receiving end'); },
     })).rejects.toThrow('No receiving end');

@@ -27,11 +27,10 @@ describe('Bonsai launch site', () => {
     const downloads = screen.getAllByRole('link', { name: /download for chrome/i });
     expect(downloads[0]?.getAttribute('href')).toBe('/download?source=hero');
     expect(screen.getByRole('link', { name: /star on github/i }).getAttribute('href')).toBe('https://github.com/0xMashrafe/bonsai');
-    expect(screen.getByRole('link', { name: /release notes on github/i }).getAttribute('href')).toBe('https://github.com/0xMashrafe/bonsai/releases');
+    expect(screen.getByRole('link', { name: /try live studio/i }).getAttribute('href')).toBe('/studio');
     expect(screen.queryByText(/npx bonsai-x/i)).toBeNull();
-    const meta = screen.getByText('no signup, no card').parentElement;
-    expect(meta?.className).toContain('backdrop-blur-md');
-    expect(meta?.className).toContain('bg-black/70');
+    expect(document.querySelector('.hero-meta')).toBeNull();
+    expect(document.querySelectorAll('#top a[href]').length).toBe(3);
     expect(document.querySelectorAll('[data-reveal]').length).toBeGreaterThan(3);
   });
 
@@ -51,18 +50,45 @@ describe('Bonsai launch site', () => {
     for (const mark of document.querySelectorAll('svg')) {
       expect(mark.getAttribute('viewBox')).toBeTruthy();
     }
+    const brands = [...document.querySelectorAll('svg[data-brand]')].map(mark => mark.getAttribute('data-brand'));
+    expect(new Set(brands)).toEqual(new Set(['openai', 'claude', 'gemini', 'deepseek', 'grok']));
+    for (const mark of document.querySelectorAll('svg[data-brand]')) {
+      expect((mark.querySelector('path')?.getAttribute('d') ?? '').length).toBeGreaterThan(80);
+      expect(mark.getAttribute('fill')).toBe('currentColor');
+    }
+    expect(document.querySelectorAll('image')).toHaveLength(0);
   });
 
-  it('lets visitors use the recessed Keep, Unfollow and Protect controls', async () => {
+  it('lets visitors use the recessed Keep, Cut and Lock controls', async () => {
     render(<Site path="/" />);
     const row = screen.getByTestId('row-NousResearch');
     const keep = within(row).getByRole('button', { name: 'Keep' });
-    const protect = within(row).getByRole('button', { name: 'Protect' });
+    const cut = within(row).getByRole('button', { name: 'Cut' });
+    const lock = within(row).getByRole('button', { name: 'Lock' });
     expect(keep.getAttribute('aria-pressed')).toBe('true');
-    await userEvent.click(protect);
-    expect(protect.getAttribute('aria-pressed')).toBe('true');
+    await userEvent.click(lock);
+    expect(lock.getAttribute('aria-pressed')).toBe('true');
     expect(keep.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getAllByRole('button', { name: /Test Practice Run/i }).length).toBeGreaterThan(0);
+    await userEvent.click(cut);
+    expect(cut.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByRole('button', { name: /Start trimming/i }).length).toBeGreaterThan(0);
+  });
+
+  it('opens on the headline and lists safety as a typographic spec grid', () => {
+    render(<Site path="/" />);
+    expect(screen.queryByText(/works in chrome/i)).toBeNull();
+    expect(screen.queryByText(/100% free/i)).toBeNull();
+    const safety = document.querySelector('#safety');
+    expect(safety).toBeTruthy();
+    expect(within(safety as HTMLElement).getByText('01')).toBeTruthy();
+    expect(within(safety as HTMLElement).getByText('02')).toBeTruthy();
+    expect(within(safety as HTMLElement).getByText('03')).toBeTruthy();
+    for (const figure of ['~40/day', '0 servers', '24h pause']) {
+      expect(within(safety as HTMLElement).getByText(figure)).toBeTruthy();
+    }
+    // the only svg left in the section is the real X mark in the heading
+    expect((safety as HTMLElement).querySelectorAll('svg')).toHaveLength(1);
+    expect((safety as HTMLElement).querySelectorAll('svg')[0]?.getAttribute('aria-label')).toBe('X');
   });
 
   it('uses the obsidian pace switch and shows the license in the footer', async () => {

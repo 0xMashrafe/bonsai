@@ -16,33 +16,41 @@ test('landing uses the new design with a real local download and real GitHub lin
   await expect(page.getByRole('heading', { level: 1, name: /clean up your/i })).toBeVisible();
   await expect(page.getByRole('link', { name: /download for chrome/i }).first()).toHaveAttribute('href', '/download?source=hero');
   await expect(page.getByRole('link', { name: /star on github/i })).toHaveAttribute('href', 'https://github.com/0xMashrafe/bonsai');
-  await expect(page.getByRole('link', { name: /release notes on github/i })).toHaveAttribute('href', 'https://github.com/0xMashrafe/bonsai/releases');
+  await expect(page.locator('.hero-meta')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'FSL-1.1-MIT' })).toHaveAttribute('href', 'https://github.com/0xMashrafe/bonsai/blob/main/LICENSE.md');
   const body = await page.locator('body').innerText();
   expect(body).not.toContain('npx bonsai-x');
   await page.screenshot({ path: '.qa/landing-desktop.png', fullPage: true });
 });
 
-test('hero demo uses recessed decisions and the obsidian pace switch', async ({ page }) => {
+test('hero demo keeps three compact rows and recessed Keep, Cut and Lock decisions', async ({ page }) => {
   await page.goto('/');
+  const rows = page.locator('[data-testid^="row-"]');
+  await expect(rows).toHaveCount(3);
   const row = page.getByTestId('row-ai_thread_daily');
-  const unfollow = row.getByRole('button', { name: 'Unfollow' });
-  const protect = row.getByRole('button', { name: 'Protect' });
-  await expect(unfollow).toHaveAttribute('aria-pressed', 'true');
-  await expect(protect).toHaveAttribute('aria-pressed', 'false');
-  await protect.click();
-  await expect(protect).toHaveAttribute('aria-pressed', 'true');
-  await expect(unfollow).toHaveAttribute('aria-pressed', 'false');
-  await unfollow.click();
-  await expect(unfollow).toHaveAttribute('aria-pressed', 'true');
+  const cut = row.getByRole('button', { name: 'Cut' });
+  const lock = row.getByRole('button', { name: 'Lock' });
+  const keep = row.getByRole('button', { name: 'Keep' });
+  await expect(cut).toHaveAttribute('aria-pressed', 'true');
+  await expect(lock).toHaveAttribute('aria-pressed', 'false');
+  await lock.click();
+  await expect(lock).toHaveAttribute('aria-pressed', 'true');
+  await expect(cut).toHaveAttribute('aria-pressed', 'false');
+  await cut.click();
+  await expect(cut).toHaveAttribute('aria-pressed', 'true');
+  await expect(keep).toHaveAttribute('aria-pressed', 'false');
   const gentle = page.getByRole('button', { name: /Extra Gentle/ });
   await gentle.click();
   await expect(gentle).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: /Test Practice Run/i }).click();
+  await page.getByRole('button', { name: /Start trimming/i }).click();
   await expect(row).toContainText('practice unfollowed', { timeout: 10_000 });
+
+  const frame = page.locator('[aria-label="Bonsai panel"]').locator('xpath=..');
+  const height = await frame.evaluate(element => element.getBoundingClientRect().height);
+  expect(height, 'hero demo should stay short and scannable').toBeLessThan(520);
 });
 
-test('brand marks draw with real geometry and the hero metadata has a frosted surface', async ({ page }) => {
+test('every brand mark draws with real geometry from a local inline path', async ({ page }) => {
   await page.goto('/');
   const marks = [
     page.getByRole('link', { name: /star on github/i }).locator('svg'),
@@ -58,11 +66,20 @@ test('brand marks draw with real geometry and the hero metadata has a frosted su
     expect(box.width).toBeGreaterThan(0);
     expect(box.height).toBeGreaterThan(0);
   }
+  const brands = page.locator('svg[data-brand]');
+  const names = await brands.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('data-brand')))]);
+  expect(names.sort()).toEqual(['claude', 'deepseek', 'gemini', 'grok', 'openai']);
+  const boxes = await brands.evaluateAll(nodes => nodes.map(node => {
+    const bounds = (node as SVGSVGElement).getBBox();
+    return { width: bounds.width, height: bounds.height, d: node.querySelector('path')?.getAttribute('d')?.length ?? 0 };
+  }));
+  for (const box of boxes) {
+    expect(box.width).toBeGreaterThan(0);
+    expect(box.height).toBeGreaterThan(0);
+    expect(box.d).toBeGreaterThan(80);
+  }
   const githubPath = await page.getByRole('link', { name: /star on github/i }).locator('svg path').first().getAttribute('d');
   expect(githubPath).toMatch(/^M12 \.297c-6\.63/);
-  const meta = page.locator('.hero-meta');
-  await expect(meta).toContainText('no signup, no card');
-  await expect(meta).toHaveCSS('backdrop-filter', /blur/);
 });
 
 test('lenis handles anchors, reveals use transform and opacity, and reduced motion opts out', async ({ page }) => {

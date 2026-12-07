@@ -17,7 +17,7 @@ export function PrivacyPage() {
           <p>Profiles, bios, follower counts, decisions, and history are stored in Chrome local storage. They are not uploaded to Bonsai. The extension reads responses X already loaded and makes no extra X profile requests.</p>
           <h2>Cookies and local storage</h2>
           <p>This website uses no advertising cookies and no tracking cookies. Website local storage is used only to remember whether sound is muted. The extension stores its data in Chrome local storage on your device.</p>
-          <p>There is no cross-site tracking, no fingerprinting, and no third-party analytics script on this website.</p>
+          <p>The website uses cookieless, privacy friendly Vercel Web Analytics for aggregate page counts. It sets no cookies, collects no personal data, and never runs inside the extension.</p>
           <h2>Downloads</h2>
           <p>The download counter records an anonymous count with a version and a broad source label. It does not store your IP address, user agent, X handle, or account. The count may also include public GitHub release download numbers.</p>
           <h2>Bug reports</h2>

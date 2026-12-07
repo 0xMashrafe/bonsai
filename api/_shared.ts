@@ -57,18 +57,25 @@ export function supabaseConfig(): { url: string; key: string } | null {
   return url && key ? { url, key } : null;
 }
 
+const LEGACY_JWT = /^ey[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+
+/**
+ * Supabase accepts the new `sb_secret_` keys as an `apikey` header alone.
+ * Only legacy JWT keys may also carry an `Authorization: Bearer` token.
+ */
+export function supabaseHeaders(key: string, extra: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = { apikey: key, ...extra };
+  if (LEGACY_JWT.test(key)) headers.Authorization = `Bearer ${key}`;
+  return headers;
+}
+
 export async function insertRow(table: 'downloads' | 'bug_reports', row: Record<string, unknown>): Promise<boolean> {
   const config = supabaseConfig();
   if (!config) return false;
   try {
     const response = await fetch(`${config.url}/rest/v1/${table}`, {
       method: 'POST',
-      headers: {
-        apikey: config.key,
-        Authorization: `Bearer ${config.key}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
-      },
+      headers: supabaseHeaders(config.key, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
       body: JSON.stringify(row),
       signal: AbortSignal.timeout(1500),
     });
@@ -83,12 +90,7 @@ export async function supabaseCount(table: 'downloads'): Promise<number | null> 
   if (!config) return null;
   try {
     const response = await fetch(`${config.url}/rest/v1/${table}?select=id`, {
-      headers: {
-        apikey: config.key,
-        Authorization: `Bearer ${config.key}`,
-        Prefer: 'count=exact',
-        Range: '0-0',
-      },
+      headers: supabaseHeaders(config.key, { Prefer: 'count=exact', Range: '0-0' }),
       signal: AbortSignal.timeout(2000),
     });
     if (!response.ok) return null;

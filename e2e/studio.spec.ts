@@ -79,6 +79,38 @@ for (const width of [1280, 1440]) {
   });
 }
 
+test('safety copy sits on solid obsidian with the glow below it and no contrast faults', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto('/');
+    const geometry = await page.evaluate(() => {
+      const grid = document.querySelector('[data-testid="safety-grid"]')!.getBoundingClientRect();
+      const glow = document.querySelector('[data-testid="safety-glow"]')!.getBoundingClientRect();
+      const card = document.querySelector('#safety > div')!;
+      return {
+        gridBottom: grid.bottom,
+        glowTop: glow.top,
+        cardBackground: getComputedStyle(card).backgroundColor,
+        grainLayers: document.querySelectorAll('#safety .grain').length,
+        dottedLayersOverText: [...document.querySelectorAll('#safety canvas')].filter(canvas => canvas.getBoundingClientRect().top < grid.bottom).length,
+      };
+    });
+    expect(geometry.glowTop, 'the dither band must start below the grid').toBeGreaterThanOrEqual(geometry.gridBottom);
+    expect(geometry.cardBackground).toBe('rgb(11, 11, 13)');
+    expect(geometry.grainLayers).toBe(0);
+    expect(geometry.dottedLayersOverText).toBe(0);
+
+    await page.addScriptTag({ path: axePath });
+    const contrast = await page.evaluate(async () => {
+      const axe = (window as unknown as { axe: { run: (context: Element, options: unknown) => Promise<{ violations: { id: string; impact: string | null; nodes: unknown[] }[] }> } }).axe;
+      const section = document.querySelector('#safety')!;
+      const results = await axe.run(section, { runOnly: ['color-contrast'] });
+      return results.violations.map(violation => ({ id: violation.id, impact: violation.impact, nodes: violation.nodes.length }));
+    });
+    expect(contrast, `safety contrast at ${width}px`).toEqual([]);
+  }
+});
+
 test('every brand mark draws with real geometry from a local inline path', async ({ page }) => {
   await page.goto('/');
   const marks = [

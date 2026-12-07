@@ -102,24 +102,25 @@ const SPECS = [
 function Safety() {
   return (
     <section id="safety" data-reveal className="px-5 py-20">
-      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-border bg-obsidian p-8 sm:p-14">
-        <div className="grain pointer-events-none absolute inset-0 opacity-60" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 opacity-45"><LivingDitherField shape="mist" pixel={3} intensity={0.95} /></div>
-        <div className="relative">
+      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-white/12 bg-[#0B0B0D]">
+        <div className="relative px-8 pb-12 pt-8 sm:px-14 sm:pb-14 sm:pt-14">
           <span className="font-mono text-xs text-keep">safety</span>
-          <h2 className="display mt-3 text-4xl sm:text-5xl"><span className="block">built to keep your</span><span className="block text-muted-foreground"><XMark className="inline h-[0.78em] w-[0.78em] -translate-y-[0.06em]" /> account safe.</span></h2>
-          <div className="mt-11 grid divide-y divide-border border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <h2 className="display mt-3 text-4xl sm:text-5xl"><span className="block">built to keep your</span><span className="block text-[#C4C4CC]"><XMark className="inline h-[0.78em] w-[0.78em] -translate-y-[0.06em]" /> account safe.</span></h2>
+          <div data-testid="safety-grid" className="mt-11 grid divide-y divide-white/15 border-t border-white/15 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             {SPECS.map(spec => (
               <div key={spec.index} className="py-6 sm:px-6 sm:first:pl-0 sm:last:pr-0">
                 <div className="flex items-baseline gap-3">
                   <span className="font-mono text-[0.7rem] text-keep">{spec.index}</span>
-                  <span className="font-mono text-xl font-medium tight text-foreground">{spec.figure}</span>
+                  <span className="font-mono text-xl font-medium tight text-[#FAFAFA]">{spec.figure}</span>
                 </div>
-                <h3 className="mt-3 text-base font-semibold tight">{spec.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{spec.note}</p>
+                <h3 className="mt-3 text-base font-semibold tight text-[#FAFAFA]">{spec.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-[#B4B4BC]">{spec.note}</p>
               </div>
             ))}
           </div>
+        </div>
+        <div data-testid="safety-glow" className="pointer-events-none relative h-24 overflow-hidden sm:h-28" aria-hidden>
+          <LivingDitherField shape="horizon" pixel={3} intensity={1} className="opacity-45" />
         </div>
       </div>
     </section>

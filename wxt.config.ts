@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'wxt';
+
+const { version } = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { version: string };
 
 const toolbarIcons = {
   16: '/icon/16.png',
@@ -16,7 +20,7 @@ export default defineConfig({
     name: 'Bonsai',
     short_name: 'Bonsai',
     description: 'A local-first side panel for curating your X following list, slowly and safely.',
-    version: '0.1.0',
+    version,
     minimum_chrome_version: '114',
     permissions: ['storage', 'alarms', 'tabs', 'sidePanel'],
     host_permissions: ['https://x.com/*'],

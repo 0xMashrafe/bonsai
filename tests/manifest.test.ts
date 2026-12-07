@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
 interface TestManifest {
+  version: string;
   permissions: string[];
   host_permissions: string[];
   optional_host_permissions: string[];
@@ -17,6 +18,12 @@ describe('production MV3 manifest', () => {
   const manifestPath = resolve('.output/chrome-mv3/manifest.json');
   if (!existsSync(manifestPath)) execFileSync('npm', ['run', 'build'], { stdio: 'inherit' });
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as TestManifest;
+
+  it('stamps the package version into the production extension', () => {
+    const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { version: string };
+    expect(manifest.version).toBe(pkg.version);
+    expect(manifest.version).toBe('2.0.0');
+  });
 
   it('requests only the four stated permissions and mandatory X origin', () => {
     expect([...manifest.permissions].sort()).toEqual(['alarms', 'sidePanel', 'storage', 'tabs']);

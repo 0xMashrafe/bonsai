@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -31,6 +32,15 @@ describe('Bonsai launch site', () => {
     expect(meta?.className).toContain('backdrop-blur-md');
     expect(meta?.className).toContain('bg-black/70');
     expect(document.querySelectorAll('[data-reveal]').length).toBeGreaterThan(3);
+  });
+
+  it('uses the production domain for canonical and social preview URLs', () => {
+    const html = readFileSync('web/index.html', 'utf8');
+    expect(html).toContain('<link rel="canonical" href="https://bonsai-x.vercel.app/" />');
+    expect(html).toContain('<meta property="og:url" content="https://bonsai-x.vercel.app/" />');
+    expect(html).toContain('<meta property="og:image" content="https://bonsai-x.vercel.app/og-image.png" />');
+    expect(html).toContain('<meta name="twitter:image" content="https://bonsai-x.vercel.app/og-image.png" />');
+    expect(html).not.toContain('content="/og-image.png"');
   });
 
   it('uses the exact GitHub Octicon path and keeps every brand mark drawable', () => {

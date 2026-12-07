@@ -33,6 +33,7 @@ const PACE = {
 } as const;
 type Pace = keyof typeof PACE;
 const SIGNALS: AccountSignal[] = ['follow-for-follow', 'zero-posts', 'no-bio', 'default-avatar'];
+const APP_VERSION = '2.0.0';
 const millis = (seconds: number) => `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
 
 function download(contents: string, filename: string, type: string) {
@@ -502,7 +503,7 @@ export function App({ source: injectedSource, demo = false }: { source?: StudioD
         <section className="settings-section license-section">
           <div className="settings-section-head"><LockKeyhole size={15} /><h4>Local by design</h4></div>
           <p className="settings-note">Profiles and decisions stay in this browser. There is no Bonsai server and no analytics.</p>
-          <p className="settings-note">Bonsai is free to use under <a href="https://github.com/0xMashrafe/bonsai/blob/main/LICENSE.md" target="_blank" rel="noreferrer">FSL-1.1-MIT</a>. Version 0.1.0.</p>
+          <p className="settings-note">Bonsai is free to use under <a href="https://github.com/0xMashrafe/bonsai/blob/main/LICENSE.md" target="_blank" rel="noreferrer">FSL-1.1-MIT</a>. Version {APP_VERSION}.</p>
         </section>
       </>}
     </Sheet>}

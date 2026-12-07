@@ -16,10 +16,6 @@ if (path === '/studio') {
     root.render(<main className="standalone-studio"><App demo /></main>);
   });
 } else if (path === '/') {
-  const canonical = document.createElement('link');
-  canonical.rel = 'canonical';
-  canonical.href = new URL('/', location.origin).href;
-  document.head.append(canonical);
   root.render(<LandingPage />);
 } else {
   document.title = 'Page not found · Bonsai';

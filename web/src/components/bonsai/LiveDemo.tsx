@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { playActionClick } from '../../../../lib/sound';
 import { LivingDitherField } from './living';
-import { BonsaiMark, Verified, XMark } from './marks';
+import { BonsaiMark, Verified } from './marks';
 
 type Verdict = 'keep' | 'cut' | 'mutual';
 type Choice = 'keep' | 'cut' | 'lock' | null;
@@ -21,8 +22,12 @@ const TABS = ['Verified Followers', 'Followers', 'Following'] as const;
 
 function Avatar({ account }: { account: Account }) {
   return (
-    <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full font-mono text-[12px] font-bold text-background" style={{ background: account.hue === 0 ? '#FAFAFA' : `hsl(${account.hue} 30% 72%)` }} aria-hidden>
-      {account.handle.charAt(0).toUpperCase()}
+    <div
+      className="grid h-[40px] w-[40px] shrink-0 place-items-center rounded-full text-[15px] font-bold text-[#0B0B0D]"
+      style={{ background: account.hue === 0 ? '#E7E9EA' : `hsl(${account.hue} 30% 72%)` }}
+      aria-hidden
+    >
+      {account.name.charAt(0).toUpperCase()}
     </div>
   );
 }
@@ -34,10 +39,10 @@ function effective(account: Account, choice: Choice): Verdict {
   return account.verdict;
 }
 
-function pillTone(kind: Verdict | 'locked') {
-  if (kind === 'cut') return 'border-cut/30 bg-cut/10 text-cut';
-  if (kind === 'locked') return 'border-border bg-secondary text-muted-foreground';
-  return 'border-keep/30 bg-keep/10 text-keep';
+function pillTone(kind: Verdict) {
+  if (kind === 'cut') return 'border-rose-400/20 bg-rose-500/[0.10] text-rose-300';
+  if (kind === 'mutual') return 'border-white/[0.08] bg-white/[0.05] text-zinc-400';
+  return 'border-emerald-400/20 bg-emerald-500/[0.10] text-emerald-300';
 }
 
 export function LiveDemo() {
@@ -53,6 +58,7 @@ export function LiveDemo() {
   const kept = ACCOUNTS.filter(account => !isCut(account) && !done.includes(account.handle)).length;
   const target = ACCOUNTS.find(account => account.handle === queue[0]?.handle);
   const progress = Math.round((kept + done.length) / ACCOUNTS.length * 100);
+  const mutuals = ACCOUNTS.filter(account => account.verdict === 'mutual').length;
 
   const choose = (handle: string, choice: Choice) => {
     playActionClick();
@@ -75,34 +81,36 @@ export function LiveDemo() {
       <div className="pointer-events-none absolute -inset-x-16 -inset-y-10 sm:-inset-x-24 sm:-inset-y-12" data-testid="demo-dither" aria-hidden>
         <LivingDitherField shape="halo" pixel={4} intensity={1.2} className="opacity-75" />
       </div>
-      <div className="relative flex flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-[0_40px_120px_-30px_rgba(74,222,128,0.25)] lg:h-[520px]">
-        <div className="flex flex-none items-center justify-between border-b border-border px-4 py-2">
+      <div className="relative flex flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-[0_40px_120px_-30px_rgba(74,222,128,0.25)] lg:h-[520px]">
+        <div className="flex flex-none items-center justify-between border-b border-white/[0.08] px-4 py-2">
           <div className="flex gap-1.5" aria-hidden>
-            <span className="h-2.5 w-2.5 rounded-full bg-muted" /><span className="h-2.5 w-2.5 rounded-full bg-muted" /><span className="h-2.5 w-2.5 rounded-full bg-muted" />
+            <span className="h-2.5 w-2.5 rounded-full bg-white/[0.10]" /><span className="h-2.5 w-2.5 rounded-full bg-white/[0.10]" /><span className="h-2.5 w-2.5 rounded-full bg-white/[0.10]" />
           </div>
-          <div className="rounded-md bg-secondary px-3 py-0.5 font-mono text-[11px] text-muted-foreground">x.com/you/following</div>
-          <span className="font-mono text-[10px] text-keep">click around</span>
+          <div className="rounded-md bg-white/[0.05] px-3 py-0.5 font-mono text-[11px] text-zinc-400">x.com/you/following</div>
+          <span className="font-mono text-[10px] text-emerald-300/80">click around</span>
         </div>
 
         <div className="grid min-h-0 flex-1 lg:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_350px]">
-          <div className="flex min-h-0 min-w-0 flex-col lg:border-r lg:border-border">
-            <div className="flex flex-none items-center gap-2.5 px-4 pt-3">
-              <XMark className="h-4 w-4" />
+          <div className="flex min-h-0 min-w-0 flex-col lg:border-r lg:border-white/[0.08]">
+            <div className="x-ui flex flex-none items-center gap-3 px-4 pb-1 pt-2">
+              <ArrowLeft className="h-[18px] w-[18px] shrink-0 text-[#E7E9EA]" aria-hidden />
               <div className="min-w-0">
-                <div className="text-[13px] font-bold leading-tight">You</div>
-                <div className="font-mono text-[10px] text-muted-foreground">@you</div>
+                <div className="truncate text-[15px] font-bold leading-tight text-[#E7E9EA]">You</div>
+                <div className="truncate text-[12.5px] leading-tight text-[#71767B]">@you</div>
               </div>
             </div>
-            <div className="mt-2 grid flex-none grid-cols-3 border-b border-border text-center text-[12px]">
-              {TABS.map(tab => (
-                <div key={tab} className="relative py-2 text-muted-foreground">
-                  {tab}
-                  {tab === 'Following' && <span className="absolute inset-x-0 bottom-0 mx-auto h-[3px] w-16 rounded-full bg-x-blue" />}
-                  {tab === 'Following' && <span className="sr-only"> (current tab)</span>}
-                </div>
-              ))}
+            <div className="x-ui grid flex-none grid-cols-3 border-b border-white/[0.08] text-[13px]">{TABS.map(tab => {
+                const active = tab === 'Following';
+                return (
+                  <div key={tab} className={`relative py-2 text-center ${active ? 'font-bold text-[#E7E9EA]' : 'text-[#71767B]'}`}>
+                    {tab}
+                    {active && <span aria-hidden className="absolute inset-x-2.5 bottom-0 h-[3.5px] rounded-full bg-[#1D9BF0]" />}
+                    {active && <span className="sr-only"> (current tab)</span>}
+                  </div>
+                );
+              })}
             </div>
-            <ul className="min-h-0 flex-1 overflow-hidden">
+            <ul className="min-h-0 flex-1 overflow-y-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="demo-list">
               {ACCOUNTS.map(account => {
                 const choice = choices[account.handle] ?? null;
                 const state = effective(account, choice);
@@ -110,23 +118,32 @@ export function LiveDemo() {
                 const active = running === account.handle;
                 const mutual = account.verdict === 'mutual';
                 return (
-                  <li key={account.handle} data-testid={`row-${account.handle}`} className={`relative border-b border-border px-4 py-2 transition-[opacity,transform] duration-500 ${gone ? 'opacity-30' : ''} ${active ? 'bg-cut/5' : ''}`}>
-                    {active && <span className="absolute inset-y-0 left-0 w-0.5 bg-cut" />}
-                    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+                  <li key={account.handle} data-testid={`row-${account.handle}`} className={`relative border-b border-white/[0.08] px-4 py-[4px] transition-[opacity] duration-500 last:border-b-0 ${gone ? 'opacity-30' : ''} ${active ? 'bg-rose-500/[0.04]' : ''}`}>
+                    {active && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-rose-400/60" />}
+                    <div className="x-ui flex items-start gap-3">
                       <Avatar account={account} />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1 text-[13px] font-bold leading-tight">
-                          <span className="truncate">{account.name}</span>
-                          {account.verified && <Verified className="h-3.5 w-3.5 shrink-0" />}
-                          {account.followsYou && <span className="shrink-0 rounded bg-secondary px-1 font-mono text-[9px] font-normal text-muted-foreground">follows you</span>}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1">
+                              <span className="truncate text-[14.5px] font-bold leading-[1.15] text-[#E7E9EA]">{account.name}</span>
+                              {account.verified && <Verified className="h-[15px] w-[15px] shrink-0" />}
+                            </div>
+                            <div className="mt-px flex items-center gap-1.5">
+                              <span className="truncate text-[13px] leading-[1.15] text-[#71767B]">@{account.handle}</span>
+                              {account.followsYou && <span className="shrink-0 rounded-full bg-white/[0.06] px-1.5 py-px text-[10.5px] leading-tight text-zinc-400">Follows you</span>}
+                            </div>
+                          </div>
+                          <span
+                            data-testid={`follow-${account.handle}`}
+                            className={`inline-flex h-[32px] shrink-0 items-center justify-center rounded-full border px-4 text-[13px] font-bold leading-none ${gone ? 'border-white/[0.10] bg-white/[0.06] text-[#71767B]' : 'border-[#536471] bg-transparent text-[#EFF3F4]'}`}
+                          >
+                            <span className="leading-none">{gone ? 'Follow' : 'Following'}</span>
+                          </span>
                         </div>
-                        <div className="flex min-w-0 items-baseline gap-1.5 text-[11px] text-muted-foreground">
-                          <span className="shrink-0 font-mono text-[10px]">@{account.handle}</span>
-                          <span aria-hidden className="text-white/20">·</span>
-                          <span className="truncate">{account.bio}</span>
-                        </div>
-                        <div className="mt-1.5 flex items-center gap-1.5">
-                          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] ${gone ? 'border-border bg-secondary text-muted-foreground' : pillTone(mutual ? 'locked' : choice === 'lock' ? 'locked' : state)}`}>
+                        <p className="mt-0.5 text-[13.5px] leading-[1.35] text-[#D9D9D9]">{account.bio}</p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span className={`inline-flex items-center rounded-full border px-[7px] py-[1px] text-[10.5px] leading-[1.35] ${gone ? 'border-white/[0.08] bg-white/[0.05] text-zinc-400' : pillTone(mutual ? 'mutual' : choice === 'lock' ? 'mutual' : state)}`}>
                             {gone ? 'practice unfollowed' : mutual ? 'mutual · always locked' : choice === 'lock' ? 'locked by you' : account.ai}
                           </span>
                           {!mutual && !gone && (
@@ -146,7 +163,6 @@ export function LiveDemo() {
                           )}
                         </div>
                       </div>
-                      <span className={`h-7 shrink-0 rounded-full border px-3 font-mono text-[10px] font-bold leading-[26px] ${gone ? 'border-transparent bg-foreground text-background' : 'border-white/25'}`}>{gone ? 'follow' : 'following'}</span>
                     </div>
                   </li>
                 );
@@ -154,48 +170,72 @@ export function LiveDemo() {
             </ul>
           </div>
 
-          <aside className="relative flex min-h-0 flex-col gap-3 overflow-hidden bg-obsidian p-3.5 lg:w-[350px]" aria-label="Bonsai panel">
+          <aside className="relative flex min-h-0 flex-col gap-2.5 overflow-hidden bg-obsidian p-3.5 lg:w-[350px]" aria-label="Bonsai panel">
             <div className="pointer-events-none absolute inset-x-0 top-0 h-11 opacity-20" aria-hidden><LivingDitherField shape="mist" pixel={3} intensity={0.8} /></div>
             <div className="relative flex flex-none items-center gap-2">
               <BonsaiMark className="h-4 w-4" /><span className="text-[13px] font-semibold tight">bonsai</span>
-              <span className="ml-auto rounded-full border border-keep/30 bg-keep/10 px-2 py-0.5 font-mono text-[9px] text-keep">practice</span>
+              <span className="ml-auto rounded-full border border-emerald-400/20 bg-emerald-500/[0.10] px-2 py-0.5 font-mono text-[9px] text-emerald-300">practice</span>
             </div>
-            <div className="relative flex flex-none items-center gap-2 font-mono text-[10px] text-muted-foreground">
-              <span className="text-keep">{kept} kept</span>
+            <div className="relative flex flex-none items-center gap-2 font-mono text-[10px] text-zinc-400">
+              <span className="text-emerald-300">{kept} kept</span>
               <span aria-hidden className="text-white/20">·</span>
-              <span className="text-cut">{queue.length} to trim</span>
+              <span className="text-rose-300">{queue.length} to trim</span>
               <span aria-hidden className="text-white/20">·</span>
               <span>{done.length} done</span>
             </div>
             <div className="relative flex-none">
-              <div className="mb-1 flex items-center justify-between font-mono text-[9px] text-muted-foreground">
+              <div className="mb-1 flex items-center justify-between font-mono text-[9px] text-zinc-400">
                 <span>{progress}% sorted</span>
                 <span>{ACCOUNTS.length} scanned</span>
               </div>
-              <div className="h-[3px] overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Profiles sorted" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-                <span className="block h-full rounded-full bg-keep transition-[width] duration-500" style={{ width: `${progress}%` }} />
+              <div className="h-[3px] overflow-hidden rounded-full bg-white/[0.08]" role="progressbar" aria-label="Profiles sorted" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+                <span className="block h-full rounded-full bg-emerald-400 transition-[width] duration-500" style={{ width: `${progress}%` }} />
               </div>
             </div>
-            <div className="relative flex min-h-[34px] flex-none items-center rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-[10px] leading-relaxed">
-              {running
-                ? <span className="text-foreground">@{running} <span className="text-muted-foreground">· practice only</span></span>
-                : target
-                  ? <span className="text-muted-foreground">next up: <span className="text-foreground">@{target.handle}</span></span>
-                  : <span className="text-keep">all clear. your feed is calm.</span>}
+
+            <div className="relative flex min-h-0 flex-1 flex-col rounded-xl border border-white/[0.07] bg-white/[0.03] p-3.5" data-testid="queue-card">
+              <div className="flex flex-none items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.09em] text-zinc-400">Next to trim</span>
+                <span className="shrink-0 rounded-full border border-white/[0.07] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9px] leading-tight text-zinc-400">
+                  {running ? 'running' : `${queue.length} queued`}
+                </span>
+              </div>
+              <div className="mt-2.5 min-w-0">
+                <div className={`truncate text-[13.5px] font-semibold ${target ? 'text-[#E7E9EA]' : 'text-emerald-300'}`}>
+                  {target ? `@${target.handle}` : 'Queue empty'}
+                </div>
+                <div className="mt-1 truncate text-[11.5px] leading-snug text-zinc-400">
+                  {target ? target.ai : 'nothing marked cut right now'}
+                </div>
+                <div className="mt-1 truncate font-mono text-[10px] leading-snug text-zinc-400">random break · daytime hours only</div>
+              </div>
+              <div className="mt-auto space-y-1.5 border-t border-white/[0.06] pt-2.5">
+                <div className="flex items-center justify-between gap-2 text-[10.5px] leading-tight">
+                  <span className="truncate text-zinc-400">Mutuals locked</span>
+                  <span className="shrink-0 font-mono text-[10px] text-zinc-300">{mutuals} protected</span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[10.5px] leading-tight">
+                  <span className="truncate text-zinc-400">Undo history</span>
+                  <span className="shrink-0 font-mono text-[10px] text-zinc-300">every trim reversible</span>
+                </div>
+              </div>
             </div>
-            <div className="demo-pace relative mt-auto flex-none" role="group" aria-label="Trimming pace">
-              {(Object.keys(PACES) as Pace[]).map(id => (
-                <button key={id} type="button" onClick={() => { playActionClick(); setPace(id); }} aria-pressed={pace === id} className={`demo-pace-btn ${pace === id ? 'is-on' : ''}`}>
-                  {PACES[id].label} · {PACES[id].perDay}/day
-                </button>
-              ))}
+
+            <div className="relative flex flex-none flex-col gap-2 rounded-xl border border-white/[0.07] bg-white/[0.04] p-2.5" data-testid="panel-dock">
+              <div className="demo-pace" role="group" aria-label="Trimming pace">
+                {(Object.keys(PACES) as Pace[]).map(id => (
+                  <button key={id} type="button" onClick={() => { playActionClick(); setPace(id); }} aria-pressed={pace === id} className={`demo-pace-btn ${pace === id ? 'is-on' : ''}`}>
+                    {PACES[id].label} · {PACES[id].perDay}/day
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={trim} disabled={Boolean(running)} className="inline-flex items-center justify-center rounded-full bg-emerald-400 px-3 py-2 text-[12px] font-semibold leading-none text-[#050507] transition-[opacity,transform] duration-200 hover:brightness-105 active:scale-[0.99] disabled:opacity-60">
+                {queue.length || running ? 'Start trimming' : 'Reset demo'}
+              </button>
+              <p className="flex items-start gap-1 font-mono text-[9.5px] leading-snug text-zinc-400">
+                <span aria-hidden className="text-emerald-400/70">▪</span> mutuals stay locked. practice runs never touch your real account.
+              </p>
             </div>
-            <button type="button" onClick={trim} disabled={Boolean(running)} className="relative inline-flex flex-none items-center justify-center rounded-full bg-keep px-3 py-2 text-[12px] font-semibold text-background transition-[opacity,transform] duration-200 hover:brightness-105 active:scale-[0.99] disabled:opacity-60">
-              {queue.length || running ? 'Start trimming' : 'Reset demo'}
-            </button>
-            <p className="relative flex-none font-mono text-[9.5px] leading-snug text-muted-foreground">
-              <span aria-hidden className="text-keep">▪</span> mutuals stay locked. practice runs never touch your real account.
-            </p>
           </aside>
         </div>
       </div>

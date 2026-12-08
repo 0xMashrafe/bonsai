@@ -46,7 +46,7 @@ test('hero demo reads as a desktop browser window with recessed decisions', asyn
   await expect(row).toContainText('practice unfollowed', { timeout: 10_000 });
 });
 
-for (const width of [1280, 1440]) {
+for (const width of [1024, 1280, 1440]) {
   test(`desktop hero keeps an air gap, unclipped demo controls and laptop proportions at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
@@ -76,6 +76,32 @@ for (const width of [1280, 1440]) {
     expect(paceLabels.map(label => label.trim())).toEqual(['Safe · 40/day', 'Gentle · 25/day']);
     const paceClipped = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.demo-pace-btn')].filter(button => button.scrollWidth > button.clientWidth + 1).length);
     expect(paceClipped, 'pace toggle labels must not clip').toBe(0);
+
+    const followPills = await page.evaluate(() => [...document.querySelectorAll('[data-testid^="follow-"]')].map(pill => {
+      const label = pill.querySelector('span')!;
+      const body = pill.getBoundingClientRect();
+      const text = label.getBoundingClientRect();
+      return {
+        text: label.textContent?.trim() ?? '',
+        clip: label.scrollWidth - label.clientWidth,
+        drift: Math.abs((text.top + text.height / 2) - (body.top + body.height / 2)),
+      };
+    }));
+    expect(followPills).toHaveLength(4);
+    for (const pill of followPills) {
+      expect(pill.text, 'the follow button reads Following, capitalized').toBe('Following');
+      expect(pill.clip, `Following label must not clip at ${width}px`).toBeLessThanOrEqual(0);
+      expect(pill.drift, `Following label must sit centered at ${width}px`).toBeLessThanOrEqual(1.5);
+    }
+
+    const panel = await page.evaluate(() => {
+      const card = document.querySelector('[data-testid="queue-card"]')!.getBoundingClientRect();
+      const dock = document.querySelector('[data-testid="panel-dock"]')!.getBoundingClientRect();
+      const list = document.querySelector('[data-testid="demo-list"]')!;
+      return { cardToDock: dock.top - card.bottom, listOverflow: list.scrollHeight - list.clientHeight };
+    });
+    expect(panel.cardToDock, 'the queue card must fill the panel instead of leaving a void').toBeLessThanOrEqual(24);
+    expect(panel.listOverflow, 'the account rows must not be clipped').toBeLessThanOrEqual(0);
   });
 }
 

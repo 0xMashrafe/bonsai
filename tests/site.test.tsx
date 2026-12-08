@@ -134,6 +134,27 @@ describe('Bonsai launch site', () => {
     }
   });
 
+  it('gives every account a capitalized Following pill and a filled queue card', () => {
+    render(<Site path="/" />);
+    const rows = [...document.querySelectorAll('[data-testid^="row-"]')];
+    expect(rows).toHaveLength(4);
+    for (const row of rows) {
+      const pill = row.querySelector('[data-testid^="follow-"]');
+      expect(pill?.textContent?.trim()).toBe('Following');
+      const handle = row.querySelector('[data-testid^="follow-"]')?.closest('.x-ui')?.textContent ?? '';
+      expect(handle).toContain('@');
+    }
+    const card = screen.getByTestId('queue-card');
+    expect(within(card).getByText('Next to trim')).toBeTruthy();
+    expect(within(card).getByText('@ai_thread_daily')).toBeTruthy();
+    expect(within(card).getByText('AI: Cut · hype threads')).toBeTruthy();
+    expect(within(card).getByText('random break · daytime hours only')).toBeTruthy();
+    expect(within(card).getByText('Mutuals locked')).toBeTruthy();
+    expect(within(card).getByText('1 protected')).toBeTruthy();
+    expect(within(card).getByText('Undo history')).toBeTruthy();
+    expect(within(card).getByText('every trim reversible')).toBeTruthy();
+  });
+
   it('uses the obsidian pace switch and shows the license in the footer', async () => {
     render(<Site path="/" />);
     const gentle = screen.getByRole('button', { name: /Gentle/i });

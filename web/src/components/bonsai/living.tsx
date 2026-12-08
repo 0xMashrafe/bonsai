@@ -77,9 +77,11 @@ export function LivingDitherField({ shape = 'mist', color = '#4ADE80', pixel = 3
       if (shape === 'halo') {
         const dx = (nx - 0.5) * 2;
         const dy = (ny - 0.5) * 2;
-        const distance = Math.sqrt(dx * dx * 0.9 + dy * dy);
-        const edge = Math.min(nx, 1 - nx, ny, 1 - ny) * 8;
-        v = Math.max(0, 1.05 - distance * 0.75) * Math.min(1, edge) * (0.45 + 0.75 * n);
+        const distance = Math.sqrt(dx * dx * 0.55 + dy * dy);
+        // Fade over a fixed pixel gutter, not a share of each axis, so a wide box
+        // reaches full density at its short left and right edges as well.
+        const gutter = Math.min(Math.min(nx, 1 - nx) * W, Math.min(ny, 1 - ny) * H) / 72;
+        v = Math.max(0, 1.05 - distance * 0.75) * Math.min(1, gutter) * (0.45 + 0.75 * n);
       } else if (shape === 'horizon') {
         v = Math.pow(ny, 1.5) * (0.5 + 0.7 * n);
       } else {

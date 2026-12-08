@@ -294,9 +294,54 @@ test('practice mode skips the real-trim sheet in Settings', async ({ page }) => 
   await expect(page.getByText(/Trimming @/i)).toBeVisible();
 });
 
+test('the hero demo halo shows emerald dither on all four sides', async ({ page }) => {
+  for (const width of [1440, 1536, 1920]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/');
+    await page.getByTestId('row-close_fren').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1400);
+
+    const sides = await page.evaluate(() => {
+      const canvas = document.querySelector('[data-testid="demo-dither"] canvas') as HTMLCanvasElement;
+      const frame = document.querySelector('[data-testid="hero-demo"] > div:last-child')!.getBoundingClientRect();
+      const box = canvas.getBoundingClientRect();
+      const scale = canvas.width / box.width;
+      const strip = 26;
+      const emerald = (vx: number, vy: number, vw: number, vh: number) => {
+        const probe = document.createElement('canvas');
+        probe.width = Math.max(1, Math.round(vw * scale));
+        probe.height = Math.max(1, Math.round(vh * scale));
+        const ctx = probe.getContext('2d')!;
+        ctx.drawImage(canvas, Math.round((vx - box.left) * scale), Math.round((vy - box.top) * scale), probe.width, probe.height, 0, 0, probe.width, probe.height);
+        const data = ctx.getImageData(0, 0, probe.width, probe.height).data;
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3]! > 20 && data[i + 1]! > data[i]! + 20 && data[i + 1]! > 40) count += 1;
+        }
+        return count;
+      };
+      return {
+        top: emerald(frame.left, frame.top - strip, frame.width, strip - 2),
+        bottom: emerald(frame.left, frame.bottom + 2, frame.width, strip - 2),
+        left: emerald(frame.left - strip, frame.top, strip - 2, frame.height),
+        right: emerald(frame.right + 2, frame.top, strip - 2, frame.height),
+      };
+    });
+
+    for (const side of ['top', 'bottom', 'left', 'right'] as const) {
+      expect(sides[side], `${side} dither at ${width}px`).toBeGreaterThan(200);
+    }
+  }
+});
+
 test('desktop and 360px to 420px mobile have no horizontal overflow', async ({ page }) => {
   await page.goto('/');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  for (const width of [360, 390, 420, 768, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `landing at ${width}px`).toBe(true);
+  }
   for (const width of [360, 390, 420]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');

@@ -32,7 +32,7 @@ function Hero() {
   }, []);
 
   return (
-    <section id="top" className="px-5 pb-24 pt-40 sm:pt-48">
+    <section id="top" className="overflow-x-clip px-5 pb-24 pt-40 sm:pt-48">
       <div ref={copy} className="mx-auto max-w-3xl text-center will-change-transform">
         <h1 className="display text-5xl sm:text-7xl">
           <span className="block whitespace-nowrap text-[#FAFAFA]">clean up your{' '}

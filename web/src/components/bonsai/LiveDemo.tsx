@@ -78,7 +78,7 @@ export function LiveDemo() {
 
   return (
     <div className="relative mx-auto mt-16 max-w-4xl sm:mt-24 lg:max-w-6xl" data-testid="hero-demo">
-      <div className="pointer-events-none absolute -inset-x-16 -inset-y-10 sm:-inset-x-24 sm:-inset-y-12 lg:-inset-x-6 lg:-inset-y-12" data-testid="demo-dither" aria-hidden>
+      <div className="pointer-events-none absolute -inset-x-16 -inset-y-10 sm:-inset-x-24 sm:-inset-y-12 lg:-inset-x-12 lg:-inset-y-12 xl:-inset-x-20 2xl:-inset-x-24" data-testid="demo-dither" aria-hidden>
         <LivingDitherField shape="halo" pixel={4} intensity={1.2} className="opacity-75" />
       </div>
       <div className="relative flex flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-black shadow-[0_40px_120px_-30px_rgba(74,222,128,0.25)] lg:h-[640px]">

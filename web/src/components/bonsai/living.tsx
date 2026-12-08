@@ -75,13 +75,22 @@ export function LivingDitherField({ shape = 'mist', color = '#4ADE80', pixel = 3
       const n = noise(nx * 3, ny * 3, t);
       let v: number;
       if (shape === 'halo') {
-        const dx = (nx - 0.5) * 2;
-        const dy = (ny - 0.5) * 2;
-        const distance = Math.sqrt(dx * dx * 0.55 + dy * dy);
-        // Fade over a fixed pixel gutter, not a share of each axis, so a wide box
-        // reaches full density at its short left and right edges as well.
-        const gutter = Math.min(Math.min(nx, 1 - nx) * W, Math.min(ny, 1 - ny) * H) / 72;
-        v = Math.max(0, 1.05 - distance * 0.75) * Math.min(1, gutter) * (0.45 + 0.75 * n);
+        const hx = (nx - 0.5) * 2;
+        const hy = (ny - 0.5) * 2;
+        // Radial term: full along the middle of every side, black by the corners,
+        // so the mist can never trace a rectangle.
+        const rho = Math.sqrt(hx * hx + hy * hy);
+        const radial = Math.max(0, Math.min(1, (1.38 - rho) / 0.46));
+        // Gutter term, as a share of each axis, blended with a soft minimum so the
+        // inner silhouette rounds off instead of meeting at 90 degrees.
+        const angle = Math.atan2(hy, hx);
+        // Even harmonics only, so the silhouette stays mirrored top to bottom.
+        const breath = 1 + 0.09 * Math.cos(angle * 2) + 0.05 * Math.cos(angle * 4);
+        const gx = Math.max(1e-4, Math.min(nx, 1 - nx) / (0.06 * breath));
+        const gy = Math.max(1e-4, Math.min(ny, 1 - ny) / (0.105 * breath));
+        const shell = Math.min(1, Math.pow(Math.pow(gx, -3) + Math.pow(gy, -3), -1 / 3));
+        // Steep ease-out so the dots thin into pure black instead of ending on an edge.
+        v = Math.pow(shell, 2.2) * radial * 0.8 * (0.4 + 0.7 * n);
       } else if (shape === 'horizon') {
         v = Math.pow(ny, 1.5) * (0.5 + 0.7 * n);
       } else {
@@ -103,10 +112,12 @@ export function LivingDitherField({ shape = 'mist', color = '#4ADE80', pixel = 3
             data[index + 2] = b;
             data[index + 3] = v > threshold + 0.35 ? 255 : 150;
           } else if (v > threshold * 0.5) {
+            // The soft bed behind the dots fades with density. Painted at full
+            // alpha it became a solid rectangle that read as a hard border.
             data[index] = 24;
             data[index + 1] = 28;
             data[index + 2] = 26;
-            data[index + 3] = 255;
+            data[index + 3] = Math.round(255 * Math.min(1, v * 4));
           }
         }
       }

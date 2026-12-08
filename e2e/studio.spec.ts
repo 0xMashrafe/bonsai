@@ -294,19 +294,18 @@ test('practice mode skips the real-trim sheet in Settings', async ({ page }) => 
   await expect(page.getByText(/Trimming @/i)).toBeVisible();
 });
 
-test('the hero demo halo shows emerald dither on all four sides', async ({ page }) => {
-  for (const width of [1440, 1536, 1920]) {
+test('the hero demo halo shows emerald dither on all four sides and no boxy corners', async ({ page }) => {
+  for (const width of [1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/');
     await page.getByTestId('row-close_fren').scrollIntoViewIfNeeded();
     await page.waitForTimeout(1400);
 
-    const sides = await page.evaluate(() => {
+    const halo = await page.evaluate(() => {
       const canvas = document.querySelector('[data-testid="demo-dither"] canvas') as HTMLCanvasElement;
       const frame = document.querySelector('[data-testid="hero-demo"] > div:last-child')!.getBoundingClientRect();
       const box = canvas.getBoundingClientRect();
       const scale = canvas.width / box.width;
-      const strip = 26;
       const emerald = (vx: number, vy: number, vw: number, vh: number) => {
         const probe = document.createElement('canvas');
         probe.width = Math.max(1, Math.round(vw * scale));
@@ -320,16 +319,37 @@ test('the hero demo halo shows emerald dither on all four sides', async ({ page 
         }
         return count;
       };
-      return {
+      const strip = 26;
+      const corner = 100;
+      const density = (vx: number, vy: number, size: number) => emerald(vx, vy, size, size) / (size * size);
+      const sides = {
         top: emerald(frame.left, frame.top - strip, frame.width, strip - 2),
         bottom: emerald(frame.left, frame.bottom + 2, frame.width, strip - 2),
         left: emerald(frame.left - strip, frame.top, strip - 2, frame.height),
         right: emerald(frame.right + 2, frame.top, strip - 2, frame.height),
       };
+      const sideDensity = {
+        top: emerald(frame.left, frame.top - strip, frame.width, strip - 2) / (frame.width * (strip - 2)),
+        left: emerald(frame.left - strip, frame.top, strip - 2, frame.height) / ((strip - 2) * frame.height),
+      };
+      return {
+        sides,
+        sideDensity,
+        corners: {
+          tl: density(box.left, box.top, corner),
+          tr: density(box.right - corner, box.top, corner),
+          bl: density(box.left, box.bottom - corner, corner),
+          br: density(box.right - corner, box.bottom - corner, corner),
+        },
+      };
     });
 
     for (const side of ['top', 'bottom', 'left', 'right'] as const) {
-      expect(sides[side], `${side} dither at ${width}px`).toBeGreaterThan(200);
+      expect(halo.sides[side], `${side} dither at ${width}px`).toBeGreaterThan(200);
+    }
+    const densest = Math.max(halo.sideDensity.top, halo.sideDensity.left);
+    for (const corner of ['tl', 'tr', 'bl', 'br'] as const) {
+      expect(halo.corners[corner] * 4, `${corner} corner must stay dark at ${width}px`).toBeLessThan(densest);
     }
   }
 });

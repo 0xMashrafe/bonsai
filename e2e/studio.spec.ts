@@ -79,26 +79,25 @@ for (const width of [1280, 1440]) {
   });
 }
 
-test('safety copy sits on solid obsidian with the glow below it and no contrast faults', async ({ page }) => {
+test('safety deck keeps three cards over the dither with no contrast faults', async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto('/');
     const geometry = await page.evaluate(() => {
-      const grid = document.querySelector('[data-testid="safety-grid"]')!.getBoundingClientRect();
-      const glow = document.querySelector('[data-testid="safety-glow"]')!.getBoundingClientRect();
-      const card = document.querySelector('#safety > div')!;
+      const section = document.querySelector('#safety')!;
+      const cards = [...section.querySelectorAll('h3')].map(heading => heading.textContent?.trim());
+      const card = section.firstElementChild!;
       return {
-        gridBottom: grid.bottom,
-        glowTop: glow.top,
+        cards,
+        cardCount: cards.length,
         cardBackground: getComputedStyle(card).backgroundColor,
-        grainLayers: document.querySelectorAll('#safety .grain').length,
-        dottedLayersOverText: [...document.querySelectorAll('#safety canvas')].filter(canvas => canvas.getBoundingClientRect().top < grid.bottom).length,
+        ditherLayers: section.querySelectorAll('canvas').length,
       };
     });
-    expect(geometry.glowTop, 'the dither band must start below the grid').toBeGreaterThanOrEqual(geometry.gridBottom);
-    expect(geometry.cardBackground).toBe('rgb(11, 11, 13)');
-    expect(geometry.grainLayers).toBe(0);
-    expect(geometry.dottedLayersOverText).toBe(0);
+    expect(geometry.cardCount).toBe(3);
+    expect(geometry.cards).toEqual(['human rhythm', 'practice mode first', 'auto-pause shield']);
+    expect(geometry.cardBackground).not.toBe('rgba(0, 0, 0, 0)');
+    expect(geometry.ditherLayers).toBeGreaterThanOrEqual(1);
 
     await page.addScriptTag({ path: axePath });
     const contrast = await page.evaluate(async () => {

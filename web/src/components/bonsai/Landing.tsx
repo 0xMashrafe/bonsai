@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react';
+import { Download, FlaskConical, Hourglass, ShieldAlert, Undo2 } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ASCIIWake } from './dither';
 import { LivingDitherField } from './living';
@@ -93,34 +93,29 @@ function HowItWorks() {
   );
 }
 
-const SPECS = [
-  { index: '01', figure: '~40/day', title: 'human rhythm', note: 'random breaks, daytime hours only, never a sudden burst.' },
-  { index: '02', figure: '0 servers', title: 'nothing leaves your browser', note: 'no Bonsai account, no cloud sync, no background telemetry.' },
-  { index: '03', figure: '24h pause', title: 'stops when X slows down', note: 'an automatic rest day, plus a full undo list of every trim.' },
-];
-
 function Safety() {
+  const pillars = [
+    { icon: <Hourglass className="h-5 w-5" />, title: 'human rhythm', description: 'random breaks, active daytime hours only, never more than about 40 a day.' },
+    { icon: <FlaskConical className="h-5 w-5" />, title: 'practice mode first', description: 'test the entire flow with zero real unfollows until you feel ready.' },
+    { icon: <ShieldAlert className="h-5 w-5" />, title: 'auto-pause shield', description: 'stops for 24 hours if X shows any slowdown, plus a full undo list.', extra: <Undo2 className="h-3.5 w-3.5" /> },
+  ];
   return (
     <section id="safety" data-reveal className="px-5 py-20">
-      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-white/12 bg-[#0B0B0D]">
-        <div className="relative px-8 pb-12 pt-8 sm:px-14 sm:pb-14 sm:pt-14">
+      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-border bg-obsidian p-8 sm:p-14">
+        <div className="grain pointer-events-none absolute inset-0 opacity-60" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 opacity-45"><LivingDitherField shape="mist" pixel={3} intensity={0.95} /></div>
+        <div className="relative">
           <span className="font-mono text-xs text-keep">safety</span>
-          <h2 className="display mt-3 text-4xl sm:text-5xl"><span className="block">built to keep your</span><span className="block text-[#C4C4CC]"><XMark className="inline h-[0.78em] w-[0.78em] -translate-y-[0.06em]" /> account safe.</span></h2>
-          <div data-testid="safety-grid" className="mt-11 grid divide-y divide-white/15 border-t border-white/15 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-            {SPECS.map(spec => (
-              <div key={spec.index} className="py-6 sm:px-6 sm:first:pl-0 sm:last:pr-0">
-                <div className="flex items-baseline gap-3">
-                  <span className="font-mono text-[0.7rem] text-keep">{spec.index}</span>
-                  <span className="font-mono text-xl font-medium tight text-[#FAFAFA]">{spec.figure}</span>
-                </div>
-                <h3 className="mt-3 text-base font-semibold tight text-[#FAFAFA]">{spec.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#B4B4BC]">{spec.note}</p>
+          <h2 className="display mt-3 text-4xl sm:text-5xl"><span className="block">built to keep your</span><span className="block text-muted-foreground"><XMark className="inline h-[0.78em] w-[0.78em] -translate-y-[0.06em]" /> account safe.</span></h2>
+          <div className="mt-12 grid gap-6 sm:grid-cols-3">
+            {pillars.map(pillar => (
+              <div key={pillar.title} className="rounded-2xl border border-border bg-background/70 p-5 backdrop-blur-sm">
+                <div className="grid h-10 w-10 place-items-center rounded-lg border border-keep/30 text-keep">{pillar.icon}</div>
+                <h3 className="mt-4 font-semibold">{pillar.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{pillar.description}</p>
               </div>
             ))}
           </div>
-        </div>
-        <div data-testid="safety-glow" className="pointer-events-none relative h-24 overflow-hidden sm:h-28" aria-hidden>
-          <LivingDitherField shape="horizon" pixel={3} intensity={1} className="opacity-45" />
         </div>
       </div>
     </section>

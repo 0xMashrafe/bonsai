@@ -74,21 +74,29 @@ describe('Bonsai launch site', () => {
     expect(screen.getAllByRole('button', { name: /Start trimming/i }).length).toBeGreaterThan(0);
   });
 
-  it('opens on the headline and lists safety as a typographic spec grid', () => {
+  it('opens on the headline and shows the three card safety deck', () => {
     render(<Site path="/" />);
     expect(screen.queryByText(/works in chrome/i)).toBeNull();
     expect(screen.queryByText(/100% free/i)).toBeNull();
     const safety = document.querySelector('#safety');
     expect(safety).toBeTruthy();
-    expect(within(safety as HTMLElement).getByText('01')).toBeTruthy();
-    expect(within(safety as HTMLElement).getByText('02')).toBeTruthy();
-    expect(within(safety as HTMLElement).getByText('03')).toBeTruthy();
-    for (const figure of ['~40/day', '0 servers', '24h pause']) {
-      expect(within(safety as HTMLElement).getByText(figure)).toBeTruthy();
+    const section = safety as HTMLElement;
+    for (const pillar of ['human rhythm', 'practice mode first', 'auto-pause shield']) {
+      expect(within(section).getByRole('heading', { name: pillar })).toBeTruthy();
     }
-    // the only svg left in the section is the real X mark in the heading
-    expect((safety as HTMLElement).querySelectorAll('svg')).toHaveLength(1);
-    expect((safety as HTMLElement).querySelectorAll('svg')[0]?.getAttribute('aria-label')).toBe('X');
+    for (const copy of [
+      'random breaks, active daytime hours only, never more than about 40 a day.',
+      'test the entire flow with zero real unfollows until you feel ready.',
+      'stops for 24 hours if X shows any slowdown, plus a full undo list.',
+    ]) {
+      expect(within(section).getByText(copy)).toBeTruthy();
+    }
+    // the typographic spec grid from the interim design is gone
+    for (const index of ['01', '02', '03']) expect(within(section).queryByText(index)).toBeNull();
+    for (const figure of ['~40/day', '0 servers', '24h pause']) expect(within(section).queryByText(figure)).toBeNull();
+    // the real X mark in the heading plus one icon per card
+    expect(section.querySelectorAll('svg')).toHaveLength(4);
+    expect(section.querySelectorAll('svg[aria-label="X"]')).toHaveLength(1);
   });
 
   it('renders four demo rows inside a desktop sized window', () => {

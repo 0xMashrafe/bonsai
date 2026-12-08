@@ -126,7 +126,7 @@ function Free() {
   return (
     <section data-reveal className="px-5 py-32">
       <p className="text-center text-lg"><span className="text-tide">for personal use, bonsai is</span></p>
-      <ASCIIWake word="free" className="mx-auto mt-4 h-[38vw] max-h-[460px] min-h-[160px] max-w-7xl cursor-crosshair" />
+      <ASCIIWake word="free" className="mx-auto mt-4 h-[38vw] max-h-[460px] min-h-[160px] max-w-7xl" />
       <ul className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-3 text-sm">
         {['$0, forever', 'runs on your own computer', 'source-available (FSL-1.1-MIT)'].map(item => <li key={item} className="flex items-center gap-2"><span className="h-2.5 w-2.5 bg-keep" />{item}</li>)}
       </ul>

@@ -159,6 +159,44 @@ test('lenis handles anchors, reveals use transform and opacity, and reduced moti
   await expect(page.locator('[data-reveal]').first()).toHaveCSS('opacity', '1');
 });
 
+test('desktop click and drag pulls the free wake without hijacking page text', async ({ page }) => {
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const wake = page.getByTestId('ascii-wake');
+    await wake.scrollIntoViewIfNeeded();
+    await expect(wake).toBeVisible();
+    // let lenis settle so the box we read is the box we press
+    await page.waitForTimeout(900);
+
+    await expect(wake, 'the wake rests with a grab handle').toHaveClass(/cursor-grab/);
+    await expect(wake).not.toHaveClass(/cursor-grabbing/);
+
+    const box = (await wake.boundingBox())!;
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    const layoutWidthBefore = await page.evaluate(() => document.documentElement.scrollWidth);
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await expect(wake, 'pressing must switch the wake into its drag state').toHaveClass(/cursor-grabbing/);
+
+    // pull far past the canvas edges: pointer capture has to keep the drag alive
+    for (let step = 1; step <= 12; step += 1) await page.mouse.move(cx + step * 22, cy + step * 5);
+    await expect(wake, 'the drag must survive leaving the canvas').toHaveClass(/cursor-grabbing/);
+
+    await page.mouse.up();
+    await expect(wake, 'releasing must drop the pull so the wake springs back').toHaveClass(/cursor-grab/);
+    await expect(wake).not.toHaveClass(/cursor-grabbing/);
+
+    expect(await page.evaluate(() => window.getSelection()?.toString() ?? ''), `drag at ${width}px must not select page text`).toBe('');
+    expect(await page.evaluate(() => window.scrollY), `drag at ${width}px must not scroll the page`).toBe(scrollBefore);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `drag at ${width}px must not shift the layout`).toBe(layoutWidthBefore);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `drag at ${width}px must not overflow`).toBe(true);
+  }
+});
+
 test('the landing makes no third-party runtime requests', async ({ page }) => {
   const external: string[] = [];
   page.on('request', request => {

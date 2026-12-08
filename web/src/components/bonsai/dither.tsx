@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const BAYER = [
   [0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26],
@@ -72,6 +72,8 @@ const hash = (k: number, deal: number) => {
  */
 export function ASCIIWake({ word, className = '' }: { word: string; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [motion, setMotion] = useState(false);
+  const [grabbing, setGrabbing] = useState(false);
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
@@ -87,6 +89,7 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
     let last = 0;
     let pointer: { x: number; y: number } | null = null;
     let previous: { x: number; y: number } | null = null;
+    let pulling = false;
     let rings: { x: number; y: number; t: number }[] = [];
     const dpr = Math.min(2, window.devicePixelRatio || 1);
 
@@ -147,7 +150,7 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
         const h = heat[i]! * keep;
         heat[i] = h < COLD * 0.25 ? 0 : h;
       }
-      if (pointer) stamp(pointer.x, pointer.y, REACH * 0.6);
+      if (pointer) stamp(pointer.x, pointer.y, REACH * (pulling ? 0.95 : 0.6));
       rings = rings.filter(ring => sec - ring.t < RING_S);
       const deal = Math.floor(sec / 0.07);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -180,7 +183,8 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
               const dy = pointer.y - py;
               const distance = Math.hypot(dx, dy);
               if (distance > 0.001) {
-                const scale = Math.min(PULL * h, distance * 0.9) / distance;
+                const pull = pulling ? PULL * 1.9 : PULL;
+                const scale = Math.min(pull * h, distance * 0.9) / distance;
                 px += dx * scale;
                 py += dy * scale;
               }
@@ -202,21 +206,58 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
       const rect = canvas.getBoundingClientRect();
       return { x: event.clientX - rect.left, y: event.clientY - rect.top };
     };
+    const ring = (at: { x: number; y: number }) => { rings.push({ ...at, t: performance.now() / 1000 }); };
+    const trail = (from: { x: number; y: number }, to: { x: number; y: number }, radius: number) => {
+      const distance = Math.hypot(to.x - from.x, to.y - from.y);
+      const steps = Math.max(1, Math.ceil(distance / (radius / 3)));
+      for (let i = 1; i <= steps; i += 1) stamp(from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps, radius);
+    };
+    // Hover keeps the passive wake that mouse users already had.
     const move = (event: PointerEvent) => {
       const point = position(event);
-      const from = previous ?? point;
-      const radius = REACH * 0.6;
-      const distance = Math.hypot(point.x - from.x, point.y - from.y);
-      const steps = Math.max(1, Math.ceil(distance / (radius / 3)));
-      for (let i = 1; i <= steps; i += 1) stamp(from.x + ((point.x - from.x) * i) / steps, from.y + ((point.y - from.y) * i) / steps, radius);
+      trail(previous ?? point, point, REACH * (pulling ? 0.95 : 0.6));
       previous = point;
       pointer = point;
     };
-    const down = (event: PointerEvent) => { rings.push({ ...position(event), t: performance.now() / 1000 }); };
-    const leave = () => { previous = null; pointer = null; };
+    // Press starts a pull that survives leaving the canvas, because the pointer is captured.
+    const down = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      event.preventDefault();
+      pulling = true;
+      setGrabbing(true);
+      try { canvas.setPointerCapture(event.pointerId); } catch { /* the pointer is already gone */ }
+      const point = position(event);
+      previous = point;
+      pointer = point;
+      ring(point);
+    };
+    // Release drops the pull and pushes one wave, so the wake springs back instead of sticking.
+    const up = (event: PointerEvent) => {
+      if (!pulling) return;
+      pulling = false;
+      setGrabbing(false);
+      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+      ring(position(event));
+      previous = null;
+      pointer = null;
+    };
+    const cancel = () => {
+      pulling = false;
+      setGrabbing(false);
+      previous = null;
+      pointer = null;
+    };
+    const leave = () => {
+      if (pulling) return;
+      previous = null;
+      pointer = null;
+    };
     if (!reduce) {
+      setMotion(true);
       canvas.addEventListener('pointermove', move);
       canvas.addEventListener('pointerdown', down);
+      canvas.addEventListener('pointerup', up);
+      canvas.addEventListener('pointercancel', cancel);
       canvas.addEventListener('pointerleave', leave);
     }
     document.fonts?.ready.then(build);
@@ -236,8 +277,20 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
       cancelAnimationFrame(raf);
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerdown', down);
+      canvas.removeEventListener('pointerup', up);
+      canvas.removeEventListener('pointercancel', cancel);
       canvas.removeEventListener('pointerleave', leave);
     };
   }, [word]);
-  return <canvas ref={ref} role="img" aria-label={word} className={`block w-full touch-none ${className}`} />;
+  const cursor = motion ? (grabbing ? 'cursor-grabbing' : 'cursor-grab') : '';
+  return (
+    <canvas
+      ref={ref}
+      role="img"
+      aria-label={word}
+      data-testid="ascii-wake"
+      draggable={false}
+      className={`block w-full touch-none select-none ${cursor} ${className}`}
+    />
+  );
 }

@@ -99,6 +99,30 @@ describe('Bonsai launch site', () => {
     expect(section.querySelectorAll('svg[aria-label="X"]')).toHaveLength(1);
   });
 
+  it('gives the free wake a drag handle that never selects page text', () => {
+    render(<Site path="/" />);
+    const wake = screen.getByTestId('ascii-wake');
+    expect(wake.tagName).toBe('CANVAS');
+    expect(wake.getAttribute('draggable')).toBe('false');
+    expect(wake.className).toContain('select-none');
+    expect(wake.className).toContain('touch-none');
+    expect(wake.className).toContain('cursor-grab');
+    expect(wake.className).not.toContain('cursor-grabbing');
+  });
+
+  it('leaves the free wake without a drag handle under reduced motion', () => {
+    const media = (matches: boolean) => (query: string) => ({ matches, media: query, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false });
+    Object.defineProperty(window, 'matchMedia', { writable: true, value: media(true) });
+    try {
+      render(<Site path="/" />);
+      const wake = screen.getByTestId('ascii-wake');
+      expect(wake.className).not.toContain('cursor-grab');
+      expect(wake.className).toContain('select-none');
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { writable: true, value: media(false) });
+    }
+  });
+
   it('renders four demo rows inside a desktop sized window', () => {
     render(<Site path="/" />);
     expect(document.querySelectorAll('[data-testid^="row-"]')).toHaveLength(4);

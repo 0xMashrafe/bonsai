@@ -127,7 +127,7 @@ describe('Bonsai launch site', () => {
     render(<Site path="/" />);
     expect(document.querySelectorAll('[data-testid^="row-"]')).toHaveLength(4);
     const demo = screen.getByTestId('hero-demo');
-    expect(demo.className).toContain('lg:max-w-[1120px]');
+    expect(demo.className).toContain('lg:max-w-6xl');
     expect(demo.querySelector('[data-testid="demo-dither"]')).toBeTruthy();
     for (const label of ['Safe', 'Gentle']) {
       expect(within(demo).getByRole('button', { name: new RegExp(`^${label} `) })).toBeTruthy();

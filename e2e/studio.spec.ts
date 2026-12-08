@@ -56,12 +56,22 @@ for (const width of [1024, 1280, 1440]) {
       const ctas = document.querySelector('[data-testid="hero-ctas"]')!.getBoundingClientRect();
       const dither = document.querySelector('[data-testid="demo-dither"]')!.getBoundingClientRect();
       const frame = document.querySelector('[data-testid="hero-demo"] > div:last-child')!.getBoundingClientRect();
-      return { ctaBottom: ctas.bottom, ditherTop: dither.top, frameWidth: frame.width, frameHeight: frame.height };
+      const how = document.querySelector('#how > div')!.getBoundingClientRect();
+      return {
+        ctaBottom: ctas.bottom,
+        ditherTop: dither.top,
+        frameWidth: frame.width,
+        frameHeight: frame.height,
+        leftDelta: Math.abs(frame.left - how.left),
+        rightDelta: Math.abs(frame.right - how.right),
+      };
     });
     expect(geometry.ditherTop - geometry.ctaBottom, 'dither must sit at least 40px under the CTAs').toBeGreaterThanOrEqual(40);
+    expect(geometry.leftDelta, 'the demo must start flush with the How it works grid').toBeLessThanOrEqual(2);
+    expect(geometry.rightDelta, 'the demo must end flush with the How it works grid').toBeLessThanOrEqual(2);
     expect(geometry.frameWidth, 'demo should read as a desktop window').toBeGreaterThanOrEqual(960);
-    expect(geometry.frameHeight, 'demo height should feel like a laptop screen').toBeGreaterThanOrEqual(440);
-    expect(geometry.frameHeight).toBeLessThanOrEqual(540);
+    expect(geometry.frameHeight, 'demo height should feel like a laptop screen').toBeGreaterThanOrEqual(560);
+    expect(geometry.frameHeight).toBeLessThanOrEqual(680);
 
     const clipped = await page.evaluate(() => {
       const panel = document.querySelector('[aria-label="Bonsai panel"]')!;

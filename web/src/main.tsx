@@ -1,18 +1,49 @@
 import '@fontsource-variable/inter-tight';
 import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { Analytics } from '@vercel/analytics/react';
-import { Site, NotFound } from './App';
+import { Landing } from './components/bonsai/Landing';
 import { ScrambleText } from './components/bonsai/ScrambleText';
-import { getRouteSeo } from './seo';
-import { isLocalPreview } from './site-content';
+import { isLocalPreview, ROUTE_META, SITE_URL } from './site-content';
+import { useSiteEffects } from './useSiteEffects';
+
+const DownloadPage = lazy(() => import('./pages/DownloadPage').then(m => ({ default: m.DownloadPage })));
+const TermsPage = lazy(() => import('./pages/TermsPage').then(m => ({ default: m.TermsPage })));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then(m => ({ default: m.PrivacyPage })));
+const NotFound = lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFound })));
+const StudioPage = lazy(async () => {
+  const [, { App }] = await Promise.all([
+    import('../../entrypoints/sidepanel/styles.css'),
+    import('../../entrypoints/sidepanel/App'),
+  ]);
+  return {
+    default: function StudioView() {
+      return (
+        <main className="standalone-studio">
+          <h1 className="sr-only">Bonsai interactive demo</h1>
+          <a className="studio-back" href="/"><ScrambleText text="← back to bonsai" /></a>
+          <App demo />
+        </main>
+      );
+    },
+  };
+});
+
+function SiteFrame({ children }: { children: ReactNode }) {
+  useSiteEffects();
+  return <>{children}</>;
+}
 
 const path = location.pathname;
 const container = document.getElementById('root')!;
 
 function syncHead(route: string) {
-  const seo = getRouteSeo(route);
+  const key = (route in ROUTE_META ? route : '/') as keyof typeof ROUTE_META;
+  const meta = ROUTE_META[key];
+  const canonicalUrl = key === '/' ? `${SITE_URL}/` : `${SITE_URL}${key}`;
+  const seo = { ...meta, canonical: canonicalUrl, image: `${SITE_URL}/og-image.png` };
   document.title = seo.title;
   const set = (selector: string, attribute: string, value: string) => {
     let node = document.head.querySelector<HTMLMetaElement>(selector);
@@ -39,26 +70,32 @@ function syncHead(route: string) {
 
 if (path === '/studio') {
   document.title = 'Interactive demo · Bonsai';
-  void Promise.all([
-    import('../../entrypoints/sidepanel/styles.css'),
-    import('../../entrypoints/sidepanel/App'),
-  ]).then(([, { App }]) => {
-    createRoot(container).render(
-      <main className="standalone-studio">
-        <h1 className="sr-only">Bonsai interactive demo</h1>
-        <a className="studio-back" href="/"><ScrambleText text="← back to bonsai" /></a>
-        <App demo />
-      </main>,
-    );
-  });
-} else if (['/', '/download', '/terms', '/privacy'].includes(path)) {
+  const fallback = (
+    <main className="standalone-studio">
+      <h1 className="sr-only">Bonsai interactive demo</h1>
+      <a className="studio-back" href="/">← back to bonsai</a>
+    </main>
+  );
+  createRoot(container).render(<Suspense fallback={fallback}><StudioPage /></Suspense>);
+} else if (path === '/') {
   syncHead(path);
   // Cookieless Vercel Web Analytics, browser entry only. It stays off for local
   // previews, where the insights endpoint does not exist.
   const analytics = isLocalPreview() ? null : <Analytics />;
-  const page = <><Site path={path} />{analytics}</>;
+  const page = <><SiteFrame><Landing /></SiteFrame>{analytics}</>;
   const rendered = container.firstElementChild?.getAttribute('data-page');
-  const expected = path === '/' ? 'home' : path.slice(1);
+  if (container.hasChildNodes() && rendered === 'home') hydrateRoot(container, page);
+  else {
+    container.replaceChildren();
+    createRoot(container).render(page);
+  }
+} else if (path === '/download' || path === '/terms' || path === '/privacy') {
+  syncHead(path);
+  const analytics = isLocalPreview() ? null : <Analytics />;
+  const RoutePage = path === '/download' ? DownloadPage : path === '/terms' ? TermsPage : PrivacyPage;
+  const page = <><SiteFrame><Suspense fallback={null}><RoutePage /></Suspense></SiteFrame>{analytics}</>;
+  const rendered = container.firstElementChild?.getAttribute('data-page');
+  const expected = path.slice(1);
   if (container.hasChildNodes() && rendered === expected) hydrateRoot(container, page);
   else {
     container.replaceChildren();
@@ -67,5 +104,5 @@ if (path === '/studio') {
 } else {
   document.title = 'Page not found · Bonsai';
   container.replaceChildren();
-  createRoot(container).render(<NotFound />);
+  createRoot(container).render(<Suspense fallback={null}><NotFound /></Suspense>);
 }

@@ -1,4 +1,5 @@
-import { FAQS, GITHUB_URL, LICENSE_URL, ROUTE_META, SITE_URL, VERSION } from './site-content';
+import { FAQS } from './download-content';
+import { GITHUB_URL, LICENSE_URL, ROUTE_META, SITE_URL, VERSION } from './site-content';
 
 export type SitePath = '/' | '/download' | '/terms' | '/privacy';
 
@@ -18,11 +19,25 @@ export function normalizeSitePath(path: string): SitePath {
   return (path in ROUTE_META ? path : '/') as SitePath;
 }
 
-export function getRouteSeo(path: string): RouteSeo {
+export interface RouteHeadMeta {
+  title: string;
+  description: string;
+  canonical: string;
+  image: string;
+}
+
+export function getRouteHeadMeta(path: string): RouteHeadMeta {
   const route = normalizeSitePath(path);
   const meta = ROUTE_META[route];
   const canonical = route === '/' ? `${SITE_URL}/` : `${SITE_URL}${route}`;
   const image = `${SITE_URL}/og-image.png`;
+  return { ...meta, canonical, image };
+}
+
+export function getRouteSeo(path: string): RouteSeo {
+  const route = normalizeSitePath(path);
+  const { title, description, canonical, image } = getRouteHeadMeta(route);
+  const meta = { title, description };
   const jsonLd: Record<string, unknown>[] = [];
   const app = {
     '@context': 'https://schema.org',

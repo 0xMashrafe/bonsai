@@ -1,11 +1,38 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const template = readFileSync(resolve('dist/web/index.html'), 'utf8');
-if (!template.includes('<!--app-head-->') || !template.includes('<!--/app-head-->')) {
+const rawTemplate = readFileSync(resolve('dist/web/index.html'), 'utf8');
+if (!rawTemplate.includes('<!--app-head-->') || !rawTemplate.includes('<!--/app-head-->')) {
   throw new Error('Missing app-head marker in the built index.html.');
 }
+
+const cssLinkMatch = rawTemplate.match(/<link\s+rel="stylesheet"[^>]*href="(\/assets\/[^"]+\.css)"[^>]*>/);
+if (!cssLinkMatch) {
+  throw new Error('Missing compiled stylesheet link in dist/web/index.html.');
+}
+const cssHref = cssLinkMatch[1];
+const compiledCss = readFileSync(resolve('dist/web', cssHref.slice(1)), 'utf8')
+  .replace(/url\((["']?)\.\/([^)"']+)\1\)/g, 'url(/assets/$2)')
+  .replace(/<\/style/gi, '<\\/style');
+
+const assetFiles = readdirSync(resolve('dist/web/assets'));
+const primaryFonts = [
+  assetFiles.find(file => /^inter-tight-latin-wght-normal-.*\.woff2$/.test(file)),
+  assetFiles.find(file => /^jetbrains-mono-latin-wght-normal-.*\.woff2$/.test(file)),
+].filter(Boolean);
+if (primaryFonts.length !== 2) {
+  throw new Error(`Expected primary Inter Tight and JetBrains Mono woff2 assets, found: ${primaryFonts.join(', ')}`);
+}
+const fontPreloads = primaryFonts
+  .map(file => `<link rel="preload" as="font" type="font/woff2" href="/assets/${file}" crossorigin />`)
+  .join('\n    ');
+
+const template = rawTemplate.replace(
+  cssLinkMatch[0],
+  `${fontPreloads}\n    <style>${compiledCss}</style>`,
+);
+
 const { renderRoute } = await import(pathToFileURL(resolve('dist/server/entry-server.js')).href);
 
 function writePage(htmlPath, head, body) {

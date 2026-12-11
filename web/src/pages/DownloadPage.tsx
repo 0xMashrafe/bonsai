@@ -6,7 +6,8 @@ import { GithubMark } from '../components/bonsai/marks';
 import { SiteHeader } from '../components/bonsai/SiteHeader';
 import { ScrambleText } from '../components/bonsai/ScrambleText';
 import { TactileButton } from '../components/bonsai/TactileButton';
-import { DOWNLOAD_API, DOWNLOAD_FILE, FAQS, GITHUB_URL, INSTALL_STEPS, LIMITS, PROS, RELEASES_URL, SAFETY_RULES, VERSION, downloadHref } from '../site-content';
+import { DOWNLOAD_API, DOWNLOAD_FILE, FAQS, INSTALL_STEPS, LIMITS, PROS, SAFETY_RULES, downloadHref } from '../download-content';
+import { GITHUB_URL, RELEASES_URL, VERSION } from '../site-content';
 
 interface DownloadMeta { version: string; sha256: string; size: number; filename: string }
 

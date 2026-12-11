@@ -1,56 +1,52 @@
 # Bonsai v2.1.0
 
-Canonical site: https://bonsai-x.vercel.app
-Download: https://bonsai-x.vercel.app/download
-Repository: https://github.com/0xMashrafe/bonsai
-License: FSL-1.1-MIT
+> Local-first Chrome side-panel extension for curating your X following list with the AI you already use, trimming slowly at a human pace while locking mutuals.
 
-## What it is
-Bonsai is a local-first Chrome side panel for curating an X following list. It reads profiles X already loaded, lets the user sort with an AI they already use, and unfollows only accounts the user approves at a slow pace.
+Bonsai reads profiles that X has already loaded in your browser, lets you sort who to keep or cut using ChatGPT, Claude, Gemini, Grok, DeepSeek, or your own API key, and unfollows only approved accounts slowly in the background. Everything stays in Chrome local storage with no Bonsai account or cloud sync.
 
-## Core features
-- Review, Queue, and Done tabs.
-- Safe pace of about 40 accounts per day.
+## Pages & Resources
+
+- [Bonsai Home](https://bonsai-x.vercel.app/): Product overview, interactive X side-panel preview, safety architecture, and license summary.
+- [Download Bonsai](https://bonsai-x.vercel.app/download): Direct ZIP download, SHA-256 verification, unpacked Chrome install instructions, pace rules, and FAQs.
+- [Interactive Studio Demo](https://bonsai-x.vercel.app/studio): Try the Review, Queue, and Done side-panel workflow with sample profiles without touching a real X account.
+- [Privacy Policy](https://bonsai-x.vercel.app/privacy): Local storage guarantees, cookieless analytics disclosure, and opt-in bug reporting details.
+- [Terms of Use](https://bonsai-x.vercel.app/terms): Plain-English personal-use terms under FSL-1.1-MIT and account safety guidance.
+- [Download Metadata](https://bonsai-x.vercel.app/download-meta.json): Machine-readable release metadata containing the latest version, ZIP filename, byte size, and SHA-256 hash.
+- [XML Sitemap](https://bonsai-x.vercel.app/sitemap.xml): Canonical URL index for all public Bonsai routes.
+
+## Source & Releases
+
+- [GitHub Repository](https://github.com/0xMashrafe/bonsai): Source code, issue tracker, and security documentation.
+- [GitHub Releases](https://github.com/0xMashrafe/bonsai/releases): Versioned Chrome extension archives and checksums.
+- [License (FSL-1.1-MIT)](https://github.com/0xMashrafe/bonsai/blob/main/LICENSE.md): Functional Source License 1.1 with automatic conversion to MIT after two years.
+
+## Core Features
+
+- Review, Queue, and Done tabs in a Chrome side panel.
+- Safe pace of about 40 accounts per day with daytime-only activity.
 - Extra Gentle pace of about 25 accounts per day.
 - Custom pace capped at 20 per hour and 100 per day.
-- Mutuals are locked automatically.
-- 24-hour automatic pause if X shows a slowdown.
-- Practice mode with no real unfollows.
-- Undo and a 14-day cleaning tracker.
-- Works with ChatGPT, Claude, Gemini, or an optional direct AI key.
+- Automatic lock protection for mutual followers.
+- 24-hour automatic pause if X shows any slowdown.
+- Practice mode with zero real unfollows, plus Undo and a 14-day cleaning tracker.
+- Works with ChatGPT, Claude, Gemini, Grok, DeepSeek, or an optional direct AI key.
 
-## Privacy guarantees
-- Profiles and decisions stay in Chrome local storage.
-- No Bonsai account, cloud sync, or background telemetry in the extension.
-- The extension sends no automatic download pings or crash reports.
-- Bug reports are opt-in only and previewed before sending.
-- The website records anonymous download counts without IP or user-agent data.
-- Website local storage is used only for the sound mute preference.
+## Privacy & Safety Guarantees
 
-## Safety limits
-- Slow, randomized activity with daytime-only hours.
-- Mutuals and manually locked accounts can never be trimmed.
-- A safety pause lasts 24 hours after X errors.
-- The extension makes no extra X GraphQL requests.
+- Profiles, decisions, and history stay in Chrome local storage on your device.
+- No Bonsai account, cloud sync, or background extension telemetry.
+- No extra X profile GraphQL requests beyond what X already loaded.
+- Opt-in bug reports only, sanitized and previewed before sending.
+- Website uses no advertising or tracking cookies and stores only the sound mute preference.
 
 ## Install
-1. Download and unzip bonsai-chrome.zip.
-2. Open chrome://extensions and enable Developer mode.
-3. Choose Load unpacked and select the unzipped folder.
 
-## Pros
-- Local by default.
-- No password or AI subscription lock-in.
-- Reversible decisions and visible progress.
-- Works with the AI service the user already pays for.
+1. Download and unzip `bonsai-chrome.zip` from the Download page.
+2. Open `chrome://extensions` and enable Developer mode.
+3. Choose Load unpacked and select the unzipped Bonsai folder.
 
 ## Limitations
-- Desktop Chromium browsers only.
-- Manual unpacked install until a Chrome Web Store listing exists.
-- Intentionally slow, never instant bulk unfollowing.
 
-## Canonical pages
-- https://bonsai-x.vercel.app/
-- https://bonsai-x.vercel.app/download
-- https://bonsai-x.vercel.app/terms
-- https://bonsai-x.vercel.app/privacy
+- Desktop Chromium browsers only (Chrome, Brave, Edge, Arc).
+- Manual unpacked install until a Chrome Web Store listing is published.
+- Intentionally slow at human pace, never instant bulk unfollowing.

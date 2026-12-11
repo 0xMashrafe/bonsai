@@ -15,7 +15,12 @@ function noise(x: number, y: number, t: number) {
     + 0.12 * Math.sin((x + y) * 3.9 + t * 0.5);
 }
 
-function useAnim(ref: React.RefObject<HTMLCanvasElement | null>, setup: (c: HTMLCanvasElement) => { resize: () => void; frame: (t: number) => void } | null, deps: unknown[]) {
+interface AnimRunner {
+  resize: () => boolean;
+  frame: (t: number) => void;
+}
+
+function useAnim(ref: React.RefObject<HTMLCanvasElement | null>, setup: (c: HTMLCanvasElement) => AnimRunner | null, deps: unknown[]) {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
@@ -24,21 +29,66 @@ function useAnim(ref: React.RefObject<HTMLCanvasElement | null>, setup: (c: HTML
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let raf = 0;
     let last = 0;
-    let visible = true;
+    let visible = false;
+    let initialized = false;
+    let dirty = false;
+
     const loop = (t: number) => {
+      if (!visible) {
+        raf = 0;
+        return;
+      }
       raf = requestAnimationFrame(loop);
-      if (!visible || t - last < 1000 / 22) return;
+      if (t - last < 1000 / 16) return;
       last = t;
       runner.frame(t / 1000);
     };
-    const onResize = () => { runner.resize(); runner.frame(performance.now() / 1000); };
-    onResize();
+
+    const activate = () => {
+      if (!visible) return;
+      if (!initialized || dirty) {
+        const resized = runner.resize();
+        if (!initialized || resized) runner.frame(performance.now() / 1000);
+        initialized = true;
+        dirty = false;
+      }
+      if (!reduce && !raf) raf = requestAnimationFrame(loop);
+    };
+
+    const onResize = () => {
+      if (!visible) {
+        dirty = true;
+        return;
+      }
+      if (runner.resize()) {
+        initialized = true;
+        runner.frame(performance.now() / 1000);
+      }
+    };
+
     const ro = new ResizeObserver(onResize);
     ro.observe(canvas);
-    const io = new IntersectionObserver(([entry]) => { visible = Boolean(entry?.isIntersecting); });
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const next = Boolean(entry?.isIntersecting);
+        if (next === visible) return;
+        visible = next;
+        if (!visible) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+          return;
+        }
+        activate();
+      },
+      { rootMargin: '200px 0px' },
+    );
     io.observe(canvas);
-    if (!reduce) raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      io.disconnect();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 }
@@ -47,73 +97,111 @@ type Shape = 'halo' | 'mist' | 'horizon';
 
 /** Slow noise, quantized through a 4x4 Bayer matrix, with sparse drifting characters. */
 export function LivingDitherField({ shape = 'mist', color = '#4ADE80', pixel = 3, intensity = 1, ascii = true, className = '' }: { shape?: Shape; color?: string; pixel?: number; intensity?: number; ascii?: boolean; className?: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useAnim(ref, canvas => {
+  const dotRef = useRef<HTMLCanvasElement>(null);
+  const asciiRef = useRef<HTMLCanvasElement>(null);
+
+  useAnim(dotRef, canvas => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
+    const asciiCtx = ascii ? asciiRef.current?.getContext('2d') ?? null : null;
     const [r, g, b] = hexRgb(color);
-    const off = document.createElement('canvas');
-    const offCtx = off.getContext('2d');
-    if (!offCtx) return null;
-    let w = 1;
-    let h = 1;
-    let W = 1;
-    let H = 1;
-    let dpr = 1;
+    let w = 0;
+    let h = 0;
+    let W = 0;
+    let H = 0;
+    let dotImage: ImageData | null = null;
+    let mask = new Float32Array(0);
+    let anchors: { x: number; y: number }[] = [];
+
     const resize = () => {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      W = canvas.clientWidth;
-      H = canvas.clientHeight;
+      const nextW = canvas.clientWidth;
+      const nextH = canvas.clientHeight;
+      if (!nextW || !nextH || (nextW === W && nextH === H && dotImage)) return false;
+      W = nextW;
+      H = nextH;
       w = Math.max(1, Math.ceil(W / pixel));
       h = Math.max(1, Math.ceil(H / pixel));
-      off.width = w;
-      off.height = h;
-      canvas.width = Math.max(1, W * dpr);
-      canvas.height = Math.max(1, H * dpr);
-    };
-    const field = (nx: number, ny: number, t: number) => {
-      const n = noise(nx * 3, ny * 3, t);
-      let v: number;
-      if (shape === 'halo') {
-        const hx = (nx - 0.5) * 2;
-        const hy = (ny - 0.5) * 2;
-        // Radial term: full along the middle of every side, black by the corners,
-        // so the mist can never trace a rectangle.
-        const rho = Math.sqrt(hx * hx + hy * hy);
-        const radial = Math.max(0, Math.min(1, (1.38 - rho) / 0.46));
-        // Gutter term, as a share of each axis, blended with a soft minimum so the
-        // inner silhouette rounds off instead of meeting at 90 degrees.
-        const angle = Math.atan2(hy, hx);
-        // Even harmonics only, so the silhouette stays mirrored top to bottom.
-        const breath = 1 + 0.09 * Math.cos(angle * 2) + 0.05 * Math.cos(angle * 4);
-        const gx = Math.max(1e-4, Math.min(nx, 1 - nx) / (0.06 * breath));
-        const gy = Math.max(1e-4, Math.min(ny, 1 - ny) / (0.105 * breath));
-        const shell = Math.min(1, Math.pow(Math.pow(gx, -3) + Math.pow(gy, -3), -1 / 3));
-        // Steep ease-out so the dots thin into pure black instead of ending on an edge.
-        v = Math.pow(shell, 2.2) * radial * 0.8 * (0.4 + 0.7 * n);
-      } else if (shape === 'horizon') {
-        v = Math.pow(ny, 1.5) * (0.5 + 0.7 * n);
-      } else {
-        v = Math.pow(ny, 1.3) * (0.35 + 0.8 * n) * Math.min(1, Math.min(nx, 1 - nx) * 6);
-      }
-      return Math.min(1, Math.max(0, v * intensity));
-    };
-    const frame = (t: number) => {
-      const image = offCtx.createImageData(w, h);
-      const data = image.data;
+      canvas.width = w;
+      canvas.height = h;
+      dotImage = ctx.createImageData(w, h);
+      mask = new Float32Array(w * h);
+
       for (let y = 0; y < h; y += 1) {
+        const ny = y / h;
+        const hy = (ny - 0.5) * 2;
+        const hy2 = hy * hy;
+        const my = Math.min(ny, 1 - ny);
         for (let x = 0; x < w; x += 1) {
-          const v = field(x / w, y / h, t);
-          const threshold = (B4[y % 4]![x % 4]! + 0.5) / 16;
-          const index = (y * w + x) * 4;
+          const nx = x / w;
+          let base: number;
+          if (shape === 'halo') {
+            const hx = (nx - 0.5) * 2;
+            const r2 = hx * hx + hy2;
+            const rho = Math.sqrt(r2);
+            // Smooth elliptical falloff that zeroes the 4 outer corners cleanly while
+            // keeping soft green mist outside the midpoints of all 4 sides.
+            const radial = Math.max(0, Math.min(1, (1.35 - rho) / 0.48));
+            if (radial <= 0) {
+              mask[y * w + x] = 0;
+              continue;
+            }
+            const c2 = r2 > 1e-8 ? (hx * hx - hy2) / r2 : 1;
+            const c4 = 2 * c2 * c2 - 1;
+            const breath = 1 + 0.09 * c2 + 0.05 * c4;
+            const gx = Math.max(1e-4, Math.min(nx, 1 - nx) / (0.06 * breath));
+            const gy = Math.max(1e-4, my / (0.105 * breath));
+            const shell = Math.min(1, Math.pow(1 / (gx * gx * gx) + 1 / (gy * gy * gy), -1 / 3));
+            base = Math.pow(shell, 2.2) * Math.pow(radial, 1.3) * 0.8;
+          } else if (shape === 'horizon') {
+            base = Math.pow(ny, 1.5);
+          } else {
+            base = Math.pow(ny, 1.3) * Math.min(1, Math.min(nx, 1 - nx) * 6);
+          }
+          mask[y * w + x] = base * intensity;
+        }
+      }
+
+      if (ascii && asciiRef.current) {
+        asciiRef.current.width = W;
+        asciiRef.current.height = H;
+        anchors = [];
+        const cell = 14;
+        for (let y = 0; y < H; y += cell) {
+          for (let x = 0; x < W; x += cell) {
+            const seed = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+            if (seed - Math.floor(seed) <= 0.07) anchors.push({ x, y });
+          }
+        }
+      }
+      return true;
+    };
+
+    const modulate = (base: number, nx: number, ny: number, t: number) => {
+      const n = noise(nx * 3, ny * 3, t);
+      const gain = shape === 'halo' ? 0.4 + 0.7 * n : shape === 'horizon' ? 0.5 + 0.7 * n : 0.35 + 0.8 * n;
+      return Math.min(1, Math.max(0, base * gain));
+    };
+
+    const frame = (t: number) => {
+      if (!dotImage) return;
+      const data = dotImage.data;
+      data.fill(0);
+      for (let y = 0; y < h; y += 1) {
+        const ny = y / h;
+        const bRow = B4[y % 4]!;
+        const rowOffset = y * w;
+        for (let x = 0; x < w; x += 1) {
+          const base = mask[rowOffset + x]!;
+          if (base <= 0.014) continue;
+          const v = modulate(base, x / w, ny, t);
+          const threshold = (bRow[x % 4]! + 0.5) / 16;
+          const index = (rowOffset + x) * 4;
           if (v > threshold) {
             data[index] = r;
             data[index + 1] = g;
             data[index + 2] = b;
             data[index + 3] = v > threshold + 0.35 ? 255 : 150;
           } else if (v > threshold * 0.5) {
-            // The soft bed behind the dots fades with density. Painted at full
-            // alpha it became a solid rectangle that read as a hard border.
             data[index] = 24;
             data[index + 1] = 28;
             data[index + 2] = 26;
@@ -121,31 +209,39 @@ export function LivingDitherField({ shape = 'mist', color = '#4ADE80', pixel = 3
           }
         }
       }
-      offCtx.putImageData(image, 0, 0);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(off, 0, 0, w * pixel * dpr, h * pixel * dpr);
-      if (!ascii) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const cell = 14;
-      ctx.font = '11px "JetBrains Mono Variable", monospace';
-      for (let y = 0; y < H; y += cell) {
-        for (let x = 0; x < W; x += cell) {
-          const seed = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-          const random = seed - Math.floor(seed);
-          if (random > 0.07) continue;
-          const drift = x + Math.sin(t * 0.3 + y * 0.02) * 10;
-          const v = field(drift / W, y / H, t);
-          if (v < 0.12) continue;
-          ctx.fillStyle = `rgba(${r},${g},${b},${0.25 + v * 0.5})`;
-          ctx.fillText(MIST.charAt(Math.min(MIST.length - 1, Math.floor(v * MIST.length))), drift, y);
-        }
+      ctx.putImageData(dotImage, 0, 0);
+
+      if (!asciiCtx || !anchors.length) return;
+      asciiCtx.clearRect(0, 0, W, H);
+      asciiCtx.font = '11px "JetBrains Mono Variable", monospace';
+      for (let i = 0; i < anchors.length; i += 1) {
+        const anchor = anchors[i]!;
+        const drift = anchor.x + Math.sin(t * 0.3 + anchor.y * 0.02) * 10;
+        const nx = drift / W;
+        const ny = anchor.y / H;
+        const mx = Math.max(0, Math.min(w - 1, Math.floor(nx * w)));
+        const my = Math.max(0, Math.min(h - 1, Math.floor(ny * h)));
+        const base = mask[my * w + mx]!;
+        if (base < 0.08) continue;
+        const v = modulate(base, nx, ny, t);
+        if (v < 0.12) continue;
+        asciiCtx.fillStyle = `rgba(${r},${g},${b},${0.25 + v * 0.5})`;
+        asciiCtx.fillText(MIST.charAt(Math.min(MIST.length - 1, Math.floor(v * MIST.length))), drift, anchor.y);
       }
     };
+
     return { resize, frame };
   }, [shape, color, pixel, intensity, ascii]);
-  return <canvas ref={ref} aria-hidden className={`block h-full w-full ${className}`} />;
+
+  if (!ascii) {
+    return <canvas ref={dotRef} aria-hidden className={`block h-full w-full [image-rendering:pixelated] ${className}`} />;
+  }
+  return (
+    <div className={`relative h-full w-full ${className}`} aria-hidden>
+      <canvas ref={dotRef} className="block h-full w-full [image-rendering:pixelated]" />
+      <canvas ref={asciiRef} className="pointer-events-none absolute inset-0 block h-full w-full" />
+    </div>
+  );
 }
 
 /** Huge dithered wordmark, cropped at the bottom, with a pulsing orb over the dot of the i. */
@@ -155,29 +251,31 @@ export function DitherWordmark({ word = 'bonsai', className = '' }: { word?: str
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     const pixel = 4;
-    const off = document.createElement('canvas');
-    const offCtx = off.getContext('2d');
-    if (!offCtx) return null;
-    let w = 1;
-    let h = 1;
-    let dpr = 1;
+    let w = 0;
+    let h = 0;
+    let W = 0;
+    let H = 0;
+    let image: ImageData | null = null;
     let mask = new Float32Array(0);
     let orb = { x: 0, y: 0, r: 1 };
+
     const resize = () => {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      const W = canvas.clientWidth;
-      const H = canvas.clientHeight;
+      const nextW = canvas.clientWidth;
+      const nextH = canvas.clientHeight;
+      if (!nextW || !nextH || (nextW === W && nextH === H && image)) return false;
+      W = nextW;
+      H = nextH;
       w = Math.max(1, Math.ceil(W / pixel));
       h = Math.max(1, Math.ceil(H / pixel));
-      off.width = w;
-      off.height = h;
-      canvas.width = Math.max(1, W * dpr);
-      canvas.height = Math.max(1, H * dpr);
+      canvas.width = w;
+      canvas.height = h;
+      image = ctx.createImageData(w, h);
+
       const measure = document.createElement('canvas');
       measure.width = w;
       measure.height = h;
       const m = measure.getContext('2d');
-      if (!m) return;
+      if (!m) return false;
       let size = h * 1.25;
       m.font = `500 ${size}px "Inter Tight Variable", sans-serif`;
       const textWidth = m.measureText(word).width;
@@ -200,28 +298,47 @@ export function DitherWordmark({ word = 'bonsai', className = '' }: { word?: str
       const data = m.getImageData(0, 0, w, h).data;
       mask = new Float32Array(w * h);
       for (let i = 0; i < w * h; i += 1) mask[i] = (data[i * 4 + 3] ?? 0) / 255;
+      return true;
     };
+
     const frame = (t: number) => {
-      const image = offCtx.createImageData(w, h);
+      if (!image) return;
       const data = image.data;
+      data.fill(0);
       const pulse = 1 + 0.12 * Math.sin(t * 1.6);
+      const coreR = orb.r * pulse;
+      const glowR = orb.r * 5.5 * pulse;
+      const invGlowR = glowR > 0 ? 1 / glowR : 0;
+
       for (let y = 0; y < h; y += 1) {
+        const ny = y / h;
+        const dy = y - orb.y;
+        const inOrbY = Math.abs(dy) <= glowR;
+        const bRow = B4[y % 4]!;
+        const rowOffset = y * w;
         for (let x = 0; x < w; x += 1) {
-          const index = (y * w + x) * 4;
-          const threshold = (B4[y % 4]![x % 4]! + 0.5) / 16;
-          const distance = Math.hypot(x - orb.x, y - orb.y);
-          const glow = Math.max(0, 1 - distance / (orb.r * 5.5 * pulse));
-          const core = distance < orb.r * pulse;
-          const alpha = mask[y * w + x] ?? 0;
-          if (core) {
-            data[index] = 250;
-            data[index + 1] = 250;
-            data[index + 2] = 250;
-            data[index + 3] = 255;
-            continue;
+          const alpha = mask[rowOffset + x] ?? 0;
+          const dx = x - orb.x;
+          const nearOrb = inOrbY && Math.abs(dx) <= glowR;
+          if (alpha <= 0.5 && !nearOrb) continue;
+
+          let glow = 0;
+          if (nearOrb) {
+            const distance = Math.hypot(dx, dy);
+            if (distance < coreR) {
+              const index = (rowOffset + x) * 4;
+              data[index] = 250;
+              data[index + 1] = 250;
+              data[index + 2] = 250;
+              data[index + 3] = 255;
+              continue;
+            }
+            glow = Math.max(0, 1 - distance * invGlowR);
           }
-          const ny = y / h;
-          const letter = alpha > 0.5 ? (1 - ny * 0.75) * (0.55 + 0.5 * noise(x / w * 5, ny * 4, t * 0.6)) + glow * 0.6 : 0;
+
+          const index = (rowOffset + x) * 4;
+          const threshold = (bRow[x % 4]! + 0.5) / 16;
+          const letter = alpha > 0.5 ? (1 - ny * 0.75) * (0.55 + 0.5 * noise((x / w) * 5, ny * 4, t * 0.6)) + glow * 0.6 : 0;
           const v = Math.max(letter, glow * glow * 1.1);
           if (v > threshold) {
             const white = (glow > 0.45 && alpha < 0.5) || glow > 0.75;
@@ -237,12 +354,11 @@ export function DitherWordmark({ word = 'bonsai', className = '' }: { word?: str
           }
         }
       }
-      offCtx.putImageData(image, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(off, 0, 0, w * pixel * dpr, h * pixel * dpr);
+      ctx.putImageData(image, 0, 0);
     };
+
     return { resize, frame };
   }, [word]);
-  return <canvas ref={ref} role="img" aria-label={word} className={`block w-full ${className}`} />;
+
+  return <canvas ref={ref} role="img" aria-label={word} className={`block w-full [image-rendering:pixelated] ${className}`} />;
 }

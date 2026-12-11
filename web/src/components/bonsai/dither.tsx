@@ -15,11 +15,20 @@ export function Dither({ mode = 'down', color = '#4ADE80', pixel = 3, className 
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
+    let visible = false;
+    let lastW = 0;
+    let lastH = 0;
     const draw = () => {
+      if (!visible) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      const w = Math.max(1, Math.ceil(canvas.clientWidth / pixel));
-      const h = Math.max(1, Math.ceil(canvas.clientHeight / pixel));
+      const cw = canvas.clientWidth;
+      const ch = canvas.clientHeight;
+      if (!cw || !ch || (cw === lastW && ch === lastH)) return;
+      lastW = cw;
+      lastH = ch;
+      const w = Math.max(1, Math.ceil(cw / pixel));
+      const h = Math.max(1, Math.ceil(ch / pixel));
       canvas.width = w;
       canvas.height = h;
       ctx.clearRect(0, 0, w, h);
@@ -38,10 +47,14 @@ export function Dither({ mode = 'down', color = '#4ADE80', pixel = 3, className 
         }
       }
     };
-    draw();
+    const io = new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      if (visible) draw();
+    }, { rootMargin: '200px 0px' });
+    io.observe(canvas);
     const ro = new ResizeObserver(draw);
     ro.observe(canvas);
-    return () => ro.disconnect();
+    return () => { io.disconnect(); ro.disconnect(); };
   }, [mode, color, pixel, intensity]);
   return <canvas ref={ref} aria-hidden className={`block h-full w-full [image-rendering:pixelated] ${className}`} />;
 }
@@ -87,17 +100,29 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
     let H = 0;
     let raf = 0;
     let last = 0;
+    let phase = 0;
+    let visible = false;
+    let built = false;
+    let dirty = false;
     let pointer: { x: number; y: number } | null = null;
     let previous: { x: number; y: number } | null = null;
     let pulling = false;
     let rings: { x: number; y: number; t: number }[] = [];
     const dpr = Math.min(2, window.devicePixelRatio || 1);
 
-    const build = () => {
+    const build = (force = false) => {
+      if (!visible) {
+        dirty = true;
+        return;
+      }
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      W = canvas.clientWidth;
-      H = canvas.clientHeight;
+      const nextW = canvas.clientWidth;
+      const nextH = canvas.clientHeight;
+      if (!nextW || !nextH) return;
+      if (!force && built && nextW === W && nextH === H) return;
+      W = nextW;
+      H = nextH;
       cell = Math.max(7, Math.round(W / 140));
       cols = Math.floor(W / cell);
       rows = Math.floor(H / cell);
@@ -121,6 +146,8 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
       for (let i = 0; i < total; i += 1) mask[i] = (data[i * 4 + 3] ?? 0) / 255;
       canvas.width = W * dpr;
       canvas.height = H * dpr;
+      built = true;
+      dirty = false;
       render(performance.now());
     };
 
@@ -139,18 +166,29 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
       }
     };
 
-    const render = (t: number) => {
+    const render = (t: number): boolean => {
       const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      if (!ctx) return false;
       const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
       last = t;
       const sec = t / 1000;
+      const hasInput = pointer !== null || pulling || rings.length > 0;
+      if (hasInput || dt > 0) phase += dt;
       const keep = Math.exp((-dt * 3) / TRAIL);
+      let hasHeat = false;
       for (let i = 0; i < heat.length; i += 1) {
         const h = heat[i]! * keep;
-        heat[i] = h < COLD * 0.25 ? 0 : h;
+        if (h < COLD * 0.25) {
+          heat[i] = 0;
+        } else {
+          heat[i] = h;
+          hasHeat = true;
+        }
       }
-      if (pointer) stamp(pointer.x, pointer.y, REACH * (pulling ? 0.95 : 0.6));
+      if (pointer) {
+        stamp(pointer.x, pointer.y, REACH * (pulling ? 0.95 : 0.6));
+        hasHeat = true;
+      }
       rings = rings.filter(ring => sec - ring.t < RING_S);
       const deal = Math.floor(sec / 0.07);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -166,7 +204,7 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
           if (alpha < 0.05) continue;
           let px = x * cell;
           let py = y * cell;
-          const wave = 0.5 + 0.5 * Math.sin(x * 0.18 - sec * 1.1 + Math.sin(y * 0.12 + sec * 0.4) * 1.5);
+          const wave = 0.5 + 0.5 * Math.sin(x * 0.18 - phase * 1.1 + Math.sin(y * 0.12 + phase * 0.4) * 1.5);
           let h = heat[k]!;
           for (const ring of rings) {
             const age = (sec - ring.t) / RING_S;
@@ -199,9 +237,29 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
           ctx.fillText(RAMP[index]!, px, py);
         }
       }
+      return pointer !== null || pulling || rings.length > 0 || hasHeat;
     };
 
-    const loop = (t: number) => { render(t); raf = requestAnimationFrame(loop); };
+    const loop = (t: number) => {
+      if (!visible) {
+        raf = 0;
+        last = 0;
+        return;
+      }
+      if (render(t)) {
+        raf = requestAnimationFrame(loop);
+      } else {
+        raf = 0;
+        last = 0;
+      }
+    };
+    const kick = () => {
+      if (!reduce && visible && !raf) {
+        last = 0;
+        raf = requestAnimationFrame(loop);
+      }
+    };
+
     const position = (event: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
       return { x: event.clientX - rect.left, y: event.clientY - rect.top };
@@ -218,6 +276,7 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
       trail(previous ?? point, point, REACH * (pulling ? 0.95 : 0.6));
       previous = point;
       pointer = point;
+      kick();
     };
     // Press starts a pull that survives leaving the canvas, because the pointer is captured.
     const down = (event: PointerEvent) => {
@@ -230,6 +289,7 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
       previous = point;
       pointer = point;
       ring(point);
+      kick();
     };
     // Release drops the pull and pushes one wave, so the wake springs back instead of sticking.
     const up = (event: PointerEvent) => {
@@ -240,17 +300,20 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
       ring(position(event));
       previous = null;
       pointer = null;
+      kick();
     };
     const cancel = () => {
       pulling = false;
       setGrabbing(false);
       previous = null;
       pointer = null;
+      kick();
     };
     const leave = () => {
       if (pulling) return;
       previous = null;
       pointer = null;
+      kick();
     };
     if (!reduce) {
       setMotion(true);
@@ -260,18 +323,33 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
       canvas.addEventListener('pointercancel', cancel);
       canvas.addEventListener('pointerleave', leave);
     }
-    document.fonts?.ready.then(build);
-    build();
-    let visible = true;
-    const io = new IntersectionObserver(([entry]) => {
-      visible = Boolean(entry?.isIntersecting);
-      cancelAnimationFrame(raf);
-      if (visible && !reduce) { last = 0; raf = requestAnimationFrame(loop); }
+    let active = true;
+    document.fonts?.ready.then(() => {
+      if (!active) return;
+      if (visible) build(true);
+      else dirty = true;
     });
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const next = Boolean(entry?.isIntersecting);
+        if (next === visible) return;
+        visible = next;
+        if (!visible) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+          last = 0;
+          return;
+        }
+        if (!built || dirty) build(dirty);
+        if (pointer !== null || pulling || rings.length > 0 || heat.some(v => v > 0)) kick();
+      },
+      { rootMargin: '200px 0px' },
+    );
     io.observe(canvas);
-    const ro = new ResizeObserver(build);
+    const ro = new ResizeObserver(() => build());
     ro.observe(canvas);
     return () => {
+      active = false;
       io.disconnect();
       ro.disconnect();
       cancelAnimationFrame(raf);

@@ -411,3 +411,76 @@ test('404 route carries the brand instead of a browser dead end', async ({ page 
   await expect(page.getByRole('heading', { level: 1, name: 'This branch does not lead anywhere.' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Return to Bonsai' })).toHaveAttribute('href', '/');
 });
+
+test('inlines critical CSS, preloads fonts, defers offscreen canvases and skips Lenis on coarse mobile', async ({ page, browser }) => {
+  const jsAtLoad: string[] = [];
+  let loaded = false;
+  page.on('request', request => {
+    if (!loaded && request.resourceType() === 'script') jsAtLoad.push(new URL(request.url()).pathname);
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/', { waitUntil: 'load' });
+  loaded = true;
+
+  expect(jsAtLoad.every(path => /\/assets\/index-/.test(path))).toBe(true);
+  expect(jsAtLoad.some(path => /DownloadPage|TermsPage|PrivacyPage|NotFoundPage|App-|lenis/.test(path))).toBe(false);
+
+  const head = await page.evaluate(() => ({
+    stylesheets: document.head.querySelectorAll('link[rel="stylesheet"]').length,
+    preloads: [...document.head.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="font"]')].map(link => ({
+      href: link.getAttribute('href') ?? '',
+      type: link.getAttribute('type') ?? '',
+      crossOrigin: link.getAttribute('crossorigin'),
+    })),
+    inlineStyle: document.head.querySelector('style')?.textContent ?? '',
+    safetyCanvasWidth: (document.querySelector('#safety canvas') as HTMLCanvasElement | null)?.width ?? 0,
+    wakeCanvasWidth: (document.querySelector('[data-testid="ascii-wake"]') as HTMLCanvasElement | null)?.width ?? 0,
+    footerCanvasWidth: (document.querySelector('footer canvas') as HTMLCanvasElement | null)?.width ?? 0,
+    demoDotWidth: (document.querySelector('[data-testid="demo-dither"] canvas') as HTMLCanvasElement | null)?.width ?? 0,
+    demoBoxWidth: document.querySelector('[data-testid="demo-dither"]')?.getBoundingClientRect().width ?? 0,
+  }));
+
+  expect(head.stylesheets).toBe(0);
+  expect(head.preloads).toHaveLength(2);
+  expect(head.preloads.some(item => /inter-tight-latin-wght-normal-.*\.woff2$/.test(item.href))).toBe(true);
+  expect(head.preloads.some(item => /jetbrains-mono-latin-wght-normal-.*\.woff2$/.test(item.href))).toBe(true);
+  for (const preload of head.preloads) {
+    expect(preload.type).toBe('font/woff2');
+    expect(preload.crossOrigin).not.toBeNull();
+  }
+  expect(head.inlineStyle).toContain('@font-face');
+  expect(head.inlineStyle).not.toContain('url(./');
+  // Off-screen canvases must remain untouched until near viewport, and hero dots render at logical cell resolution.
+  expect(head.safetyCanvasWidth).toBe(300);
+  expect(head.wakeCanvasWidth).toBe(300);
+  expect(head.footerCanvasWidth).toBe(300);
+  expect(head.demoDotWidth).toBeLessThanOrEqual(Math.ceil(head.demoBoxWidth / 4) + 1);
+
+  await page.locator('footer canvas').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const footerCanvas = await page.evaluate(() => {
+    const canvas = document.querySelector('footer canvas') as HTMLCanvasElement;
+    return { width: canvas.width, clientWidth: canvas.clientWidth };
+  });
+  expect(footerCanvas.width).toBeLessThanOrEqual(Math.ceil(footerCanvas.clientWidth / 4) + 1);
+
+  const mobileContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  });
+  try {
+    const mobilePage = await mobileContext.newPage();
+    const mobileScripts: string[] = [];
+    mobilePage.on('request', request => {
+      if (request.resourceType() === 'script') mobileScripts.push(new URL(request.url()).pathname);
+    });
+    await mobilePage.goto('http://127.0.0.1:4173/', { waitUntil: 'load' });
+    await mobilePage.waitForTimeout(1800);
+    expect(mobileScripts.some(path => path.includes('lenis'))).toBe(false);
+    await expect(mobilePage.locator('html')).not.toHaveClass(/lenis-active/);
+  } finally {
+    await mobileContext.close();
+  }
+});

@@ -13,5 +13,6 @@ describe('static route rendering', () => {
     expect(renderRoute('/download').head).toContain('<title>Download Bonsai v2.1.0 for Chrome</title>');
     expect(renderRoute('/terms').head).toContain('https://bonsai-x.vercel.app/terms');
     expect(renderRoute('/privacy').head).toContain('https://bonsai-x.vercel.app/privacy');
+    expect(renderRoute('/').html).not.toContain('<!--$-->');
   });
 });

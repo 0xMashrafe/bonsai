@@ -12,9 +12,9 @@ export function MagneticDotGrid() {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const fine = window.matchMedia('(pointer: fine)').matches;
+    const dpr = fine ? Math.min(2, window.devicePixelRatio || 1) : 1;
     let W = 0;
     let H = 0;
     let raf = 0;
@@ -79,8 +79,11 @@ export function MagneticDotGrid() {
     };
     const leave = () => { active = 0; kick(); };
     const resize = () => {
-      W = window.innerWidth;
-      H = window.innerHeight;
+      const nextW = window.innerWidth;
+      const nextH = window.innerHeight;
+      if (nextW === W && nextH === H) return;
+      W = nextW;
+      H = nextH;
       canvas.width = W * dpr;
       canvas.height = H * dpr;
       draw();

@@ -21,7 +21,8 @@
     "test:e2e": "playwright test",
     "test:extension": "node e2e/extension-smoke.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run build:web",
-    "package": "npm run zip && node scripts/package-web.mjs"
+    "package": "npm run zip && node scripts/package-web.mjs",
+    "seo:ping": "node scripts/ping-indexnow.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter-tight": "^5.3.1",

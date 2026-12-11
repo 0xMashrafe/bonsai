@@ -12,12 +12,12 @@ export function isLocalPreview(): boolean {
 
 export const ROUTE_META = {
   '/': {
-    title: 'Bonsai · clean up your X following list',
-    description: 'Bonsai is a free, local-first Chrome extension that cleans up your X following list with the AI you already use. Slow trims, locked mutuals, local data.',
+    title: 'Unfollow Inactive X (Twitter) Accounts Safely · Bonsai',
+    description: 'Unfollow inactive, dead, and off-topic X (Twitter) accounts safely for free. No $30/mo paywall, no OAuth password risk, and slow pacing that avoids locks.',
   },
   '/download': {
-    title: `Download Bonsai v${VERSION} for Chrome`,
-    description: `Download Bonsai v${VERSION}, install it in Chrome, Brave, Edge, or Arc, and clean up your X following list at a calm, human pace.`,
+    title: 'Download Bonsai · Free X (Twitter) Unfollow Extension',
+    description: 'Install Bonsai free in Chrome, Brave, Edge, or Arc. Unfollow inactive X (Twitter) accounts safely with local-only data, no OAuth, and no monthly paywall.',
   },
   '/terms': {
     title: 'Terms of Use · Bonsai',

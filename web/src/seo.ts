@@ -57,6 +57,7 @@ export function getRouteSeo(path: string): RouteSeo {
   const meta = { title, description };
   const jsonLd: Record<string, unknown>[] = [];
   let ogType: 'website' | 'article' = 'website';
+  const iconUrl = `${SITE_URL}/favicon-192x192.png`;
   const app = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
@@ -67,6 +68,8 @@ export function getRouteSeo(path: string): RouteSeo {
     description: ROUTE_META['/'].description,
     url: `${SITE_URL}/`,
     downloadUrl: `${SITE_URL}/download`,
+    image: iconUrl,
+    logo: iconUrl,
     license: LICENSE_URL,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     featureList: [
@@ -77,13 +80,26 @@ export function getRouteSeo(path: string): RouteSeo {
     ],
   };
   if (route === '/') {
-    jsonLd.push(app, {
-      '@context': 'https://schema.org',
-      '@type': 'WebSite',
-      name: 'Bonsai',
-      url: `${SITE_URL}/`,
-      description: ROUTE_META['/'].description,
-    });
+    jsonLd.push(
+      app,
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: 'Bonsai',
+        alternateName: ['Bonsai X Unfollow', 'Bonsai for X'],
+        url: `${SITE_URL}/`,
+        description: ROUTE_META['/'].description,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Organization',
+        name: 'Bonsai',
+        url: `${SITE_URL}/`,
+        logo: iconUrl,
+        image: iconUrl,
+        sameAs: [GITHUB_URL],
+      },
+    );
   }
   if (route === '/download') {
     jsonLd.push(app, {
@@ -158,7 +174,12 @@ export function getRouteSeo(path: string): RouteSeo {
           mainEntityOfPage: canonical,
           image,
           author: { '@type': 'Organization', name: 'Bonsai', url: `${SITE_URL}/` },
-          publisher: { '@type': 'Organization', name: 'Bonsai', url: `${SITE_URL}/` },
+          publisher: {
+            '@type': 'Organization',
+            name: 'Bonsai',
+            url: `${SITE_URL}/`,
+            logo: { '@type': 'ImageObject', url: iconUrl },
+          },
         },
         {
           '@context': 'https://schema.org',
@@ -202,7 +223,10 @@ export function headHtml(path: string): string {
     `<meta name="twitter:title" content="${escapeAttr(seo.title)}" />`,
     `<meta name="twitter:description" content="${escapeAttr(seo.description)}" />`,
     `<meta name="twitter:image" content="${seo.image}" />`,
-    `<link rel="icon" href="/favicon.svg" type="image/svg+xml" />`,
+    `<link rel="icon" href="/favicon.ico" sizes="48x48" />`,
+    `<link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />`,
+    `<link rel="icon" type="image/png" href="/favicon-192x192.png" sizes="192x192" />`,
+    `<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />`,
     ...seo.jsonLd.map(value => `<script type="application/ld+json">${JSON.stringify(value).replaceAll('<', '\\u003c')}</script>`),
   ];
   return tags.join('\n    ');

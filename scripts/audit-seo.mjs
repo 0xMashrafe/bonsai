@@ -124,6 +124,14 @@ async function run() {
           const software = parsed.find(item => item['@type'] === 'SoftwareApplication');
           const softwareOk = Boolean(software && software.name && software.url && software.offers && Array.isArray(software.featureList) && software.featureList.length > 0);
           schemaOk = schemaOk && softwareOk;
+          if (route === '/') {
+            const website = parsed.find(item => item['@type'] === 'WebSite');
+            const org = parsed.find(item => item['@type'] === 'Organization');
+            const siteOk = Boolean(website && website.name === 'Bonsai' && Array.isArray(website.alternateName) && website.alternateName.length >= 2);
+            const orgOk = Boolean(org && org.name === 'Bonsai' && typeof org.logo === 'string' && org.logo.endsWith('/favicon-192x192.png'));
+            const appLogoOk = Boolean(software && typeof software.logo === 'string' && software.logo.endsWith('/favicon-192x192.png'));
+            schemaOk = schemaOk && siteOk && orgOk && appLogoOk;
+          }
           if (route === '/download') {
             const faq = parsed.find(item => item['@type'] === 'FAQPage');
             const howTo = parsed.find(item => item['@type'] === 'HowTo');
@@ -182,8 +190,22 @@ async function run() {
   }
   if (ogImages.size === 0) record(false, 'OG image check', 'no og:image URL discovered');
 
+  const faviconPaths = ['/favicon.ico', '/favicon-48x48.png', '/favicon-96x96.png', '/favicon-192x192.png', '/apple-touch-icon.png'];
+  for (const path of faviconPaths) {
+    const url = `${BASE_URL}${path}`;
+    try {
+      const response = await fetchWithTimeout(url);
+      const buffer = await response.arrayBuffer();
+      const contentType = response.headers.get('content-type') ?? '';
+      const ok = response.status === 200 && /^image\//i.test(contentType) && buffer.byteLength > 0;
+      record(ok, `Favicon ${path}`, `HTTP ${response.status} | ${contentType || 'no-type'} | ${buffer.byteLength} B`);
+    } catch (error) {
+      record(false, `Favicon ${path}`, error instanceof Error ? error.message : String(error));
+    }
+  }
+
   const staticChecks = [
-    { path: '/robots.txt', method: 'GET', validate: text => text.includes('Sitemap:') },
+    { path: '/robots.txt', method: 'GET', validate: text => text.includes('Sitemap:') && text.includes('Googlebot-Image') },
     { path: '/sitemap.xml', method: 'GET', validate: text => text.includes('<urlset') && ROUTES.every(route => text.includes(`${BASE_URL}${route}`)) },
     { path: '/llms.txt', method: 'GET', validate: text => /^# Bonsai\b/m.test(text) && text.includes('/llms-full.txt') && text.includes('/guides') },
     { path: '/llms-full.txt', method: 'GET', validate: text => /^# Bonsai\b/m.test(text) && text.includes('## Full FAQs') && text.includes('## Guides') && GUIDE_ROUTES.every(route => text.includes(route)) },

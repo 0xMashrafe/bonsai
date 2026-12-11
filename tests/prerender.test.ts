@@ -22,7 +22,8 @@ describe('static route rendering', () => {
   });
 
   it('gives each route its own head and canonical', () => {
-    expect(renderRoute('/download').head).toContain('<title>Download Bonsai v2.1.0 for Chrome</title>');
+    expect(renderRoute('/').head).toContain('<title>Unfollow Inactive X (Twitter) Accounts Safely · Bonsai</title>');
+    expect(renderRoute('/download').head).toContain('<title>Download Bonsai · Free X (Twitter) Unfollow Extension</title>');
     expect(renderRoute('/terms').head).toContain('https://bonsai-x.vercel.app/terms');
     expect(renderRoute('/privacy').head).toContain('https://bonsai-x.vercel.app/privacy');
     expect(renderRoute('/guides').head).toContain('https://bonsai-x.vercel.app/guides');

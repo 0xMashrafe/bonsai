@@ -7,22 +7,51 @@ import { GUIDES, GUIDES_INDEX_META } from '../web/src/guides-content';
 const BANNED_JARGON = /\b(graphql|manifest|json|dom|byok|dry-run|circuit breaker)\b/i;
 
 describe('SEO and discovery metadata', () => {
-  it('uses exact production canonicals and social images', () => {
-    expect(getRouteSeo('/').canonical).toBe('https://bonsai-x.vercel.app/');
-    expect(getRouteSeo('/download').canonical).toBe('https://bonsai-x.vercel.app/download');
+  it('uses exact production canonicals, social images, and Google-compliant favicon tags', () => {
+    const homeSeo = getRouteSeo('/');
+    const downloadSeo = getRouteSeo('/download');
+    expect(homeSeo.title).toBe('Unfollow Inactive X (Twitter) Accounts Safely · Bonsai');
+    expect(homeSeo.title.length).toBeLessThanOrEqual(65);
+    expect(homeSeo.description.length).toBeGreaterThanOrEqual(120);
+    expect(homeSeo.description.length).toBeLessThanOrEqual(160);
+    expect(downloadSeo.title).toBe('Download Bonsai · Free X (Twitter) Unfollow Extension');
+    expect(downloadSeo.title.length).toBeLessThanOrEqual(65);
+    expect(downloadSeo.description.length).toBeGreaterThanOrEqual(120);
+    expect(downloadSeo.description.length).toBeLessThanOrEqual(160);
+
+    expect(homeSeo.canonical).toBe('https://bonsai-x.vercel.app/');
+    expect(downloadSeo.canonical).toBe('https://bonsai-x.vercel.app/download');
     expect(getRouteSeo('/privacy').image).toBe('https://bonsai-x.vercel.app/og-image.png');
     expect(getRouteSeo('/guides').canonical).toBe('https://bonsai-x.vercel.app/guides');
     for (const guide of GUIDES) {
       expect(getRouteSeo(`/guides/${guide.slug}`).canonical).toBe(`https://bonsai-x.vercel.app/guides/${guide.slug}`);
       expect(headHtml(`/guides/${guide.slug}`)).toContain('property="og:type" content="article"');
     }
+    const homeHead = headHtml('/');
+    expect(homeHead).toContain('<link rel="icon" href="/favicon.ico" sizes="48x48" />');
+    expect(homeHead).toContain('<link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />');
+    expect(homeHead).toContain('<link rel="icon" type="image/png" href="/favicon-192x192.png" sizes="192x192" />');
+    expect(homeHead).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />');
     expect(headHtml('/download')).toContain('application/ld+json');
   });
 
-  it('emits SoftwareApplication, WebSite, FAQPage, HowTo, CollectionPage, Article, and BreadcrumbList schemas', () => {
-    const home = getRouteSeo('/').jsonLd.map(value => value['@type']);
+  it('emits SoftwareApplication, WebSite, Organization, FAQPage, HowTo, CollectionPage, Article, and BreadcrumbList schemas', () => {
+    const homeSeo = getRouteSeo('/');
+    const home = homeSeo.jsonLd.map(value => value['@type']);
     const download = getRouteSeo('/download').jsonLd.map(value => value['@type']);
-    expect(home).toEqual(expect.arrayContaining(['SoftwareApplication', 'WebSite']));
+    expect(home).toEqual(expect.arrayContaining(['SoftwareApplication', 'WebSite', 'Organization']));
+
+    const website = homeSeo.jsonLd.find(value => value['@type'] === 'WebSite') as Record<string, unknown>;
+    expect(website.name).toBe('Bonsai');
+    expect(website.alternateName).toEqual(['Bonsai X Unfollow', 'Bonsai for X']);
+
+    const org = homeSeo.jsonLd.find(value => value['@type'] === 'Organization') as Record<string, unknown>;
+    expect(org.logo).toBe('https://bonsai-x.vercel.app/favicon-192x192.png');
+
+    const app = homeSeo.jsonLd.find(value => value['@type'] === 'SoftwareApplication') as Record<string, unknown>;
+    expect(app.logo).toBe('https://bonsai-x.vercel.app/favicon-192x192.png');
+    expect(app.image).toBe('https://bonsai-x.vercel.app/favicon-192x192.png');
+
     expect(download).toEqual(expect.arrayContaining(['SoftwareApplication', 'FAQPage', 'HowTo']));
     const faq = getRouteSeo('/download').jsonLd.find(value => value['@type'] === 'FAQPage') as { mainEntity: unknown[] };
     expect(faq.mainEntity).toHaveLength(FAQS.length);
@@ -152,7 +181,7 @@ describe('SEO and discovery metadata', () => {
 
   it('allows search and AI retrieval crawlers in robots.txt', () => {
     const robots = readFileSync('web/public/robots.txt', 'utf8');
-    for (const agent of ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Claude-SearchBot', 'ClaudeBot', '*']) {
+    for (const agent of ['Googlebot', 'Googlebot-Image', 'Bingbot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Claude-SearchBot', 'ClaudeBot', '*']) {
       expect(robots).toContain(`User-agent: ${agent}`);
     }
     expect(robots).not.toMatch(/^Disallow:\s*\//m);

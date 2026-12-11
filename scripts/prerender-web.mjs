@@ -57,6 +57,13 @@ for (const [route, file] of routes) {
   console.log(`Prerendered ${route}`);
 }
 
+const FAVICON_TAGS = [
+  '<link rel="icon" href="/favicon.ico" sizes="48x48" />',
+  '<link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />',
+  '<link rel="icon" type="image/png" href="/favicon-192x192.png" sizes="192x192" />',
+  '<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />',
+];
+
 const studioHead = [
   '<title>Interactive demo · Bonsai</title>',
   '<meta name="description" content="Try Bonsai with sample profiles. Practice the Review, Queue, and Done flow without touching a real X account." />',
@@ -67,7 +74,7 @@ const studioHead = [
   '<meta property="og:image" content="https://bonsai-x.vercel.app/og-image.png" />',
   '<meta name="twitter:card" content="summary_large_image" />',
   '<meta name="twitter:image" content="https://bonsai-x.vercel.app/og-image.png" />',
-  '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />',
+  ...FAVICON_TAGS,
   '<script type="application/ld+json">' + JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'WebPage',
@@ -83,7 +90,7 @@ const notFoundHead = [
   '<title>Page not found · Bonsai</title>',
   '<meta name="robots" content="noindex" />',
   '<link rel="canonical" href="https://bonsai-x.vercel.app/" />',
-  '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />',
+  ...FAVICON_TAGS,
 ].join('\n    ');
 writePage('dist/web/404.html', notFoundHead, '');
 

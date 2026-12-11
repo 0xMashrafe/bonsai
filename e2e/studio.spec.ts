@@ -178,9 +178,21 @@ test('every brand mark draws with real geometry from a local inline path', async
   expect(githubPath).toMatch(/^M12 \.297c-6\.63/);
 });
 
-test('lenis handles anchors, reveals use transform and opacity, and reduced motion opts out', async ({ page }) => {
-  await page.goto('/');
+test('lenis loads only on wheel, handles anchors, reveals use transform and opacity, and reduced motion opts out', async ({ page }) => {
+  const lenisRequests: string[] = [];
+  page.on('request', request => {
+    const pathname = new URL(request.url()).pathname;
+    if (pathname.includes('lenis')) lenisRequests.push(pathname);
+  });
+  await page.goto('/', { waitUntil: 'load' });
+  await page.waitForTimeout(3000);
+  expect(lenisRequests).toEqual([]);
+  await expect(page.locator('html')).not.toHaveClass(/lenis-active/);
+
+  await page.mouse.wheel(0, 120);
   await expect(page.locator('html')).toHaveClass(/lenis-active/);
+  expect(lenisRequests.length).toBeGreaterThanOrEqual(1);
+
   await page.getByRole('link', { name: 'how it works' }).first().click();
   await expect(page).toHaveURL(/#how$/);
   await expect(page.locator('#how')).toBeInViewport();
@@ -190,7 +202,9 @@ test('lenis handles anchors, reveals use transform and opacity, and reduced moti
   expect(transition).not.toContain('height');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/', { waitUntil: 'load' });
+  await page.mouse.wheel(0, 120);
+  await page.waitForTimeout(300);
   await expect(page.locator('html')).not.toHaveClass(/lenis-active/);
   await expect(page.locator('[data-reveal]').first()).toHaveCSS('opacity', '1');
 });
@@ -482,5 +496,39 @@ test('inlines critical CSS, preloads fonts, defers offscreen canvases and skips 
     await expect(mobilePage.locator('html')).not.toHaveClass(/lenis-active/);
   } finally {
     await mobileContext.close();
+  }
+});
+
+test('every route exposes one main landmark and text-tide uses GPU-composited transforms', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'load' });
+  const animationReport = await page.evaluate(() => {
+    const animations = document.getAnimations().map(animation => {
+      const effect = animation.effect as KeyframeEffect | null;
+      const keyframes = effect?.getKeyframes() ?? [];
+      const props = keyframes.flatMap(frame => Object.keys(frame)).filter(key => !['offset', 'easing', 'composite', 'computedOffset'].includes(key));
+      return {
+        target: effect?.target?.tagName ?? '',
+        pseudo: effect?.pseudoElement ?? '',
+        props,
+      };
+    });
+    return {
+      mainCount: document.querySelectorAll('main').length,
+      tideCount: document.querySelectorAll('.text-tide').length,
+      animations,
+    };
+  });
+  expect(animationReport.mainCount).toBe(1);
+  expect(animationReport.tideCount).toBe(3);
+  expect(animationReport.animations.length).toBeGreaterThanOrEqual(3);
+  for (const animation of animationReport.animations) {
+    expect(animation.props).not.toContain('backgroundPosition');
+    expect(animation.props).not.toContain('backgroundPositionX');
+    expect(animation.props).not.toContain('backgroundPositionY');
+  }
+
+  for (const route of ['/download', '/terms', '/privacy', '/studio', '/this-branch-was-pruned']) {
+    await page.goto(route, { waitUntil: 'networkidle' });
+    await expect(page.locator('main')).toHaveCount(1);
   }
 });

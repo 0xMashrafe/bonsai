@@ -96,14 +96,42 @@
   background-size: 3px 3px;
 }
 
-@keyframes tide { from { background-position: 100% 0; } to { background-position: -140% 0; } }
-@utility text-tide {
-  background-image: linear-gradient(110deg, #71717a 0%, #71717a 36%, #fafafa 50%, #71717a 64%, #71717a 100%);
-  background-size: 240% 100%;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  animation: tide 5.5s linear infinite;
+@keyframes tide-sweep {
+  from { transform: translate3d(-66.6667%, 0, 0); }
+  to { transform: translate3d(0%, 0, 0); }
+}
+
+@layer components {
+  .text-tide {
+    position: relative;
+    display: inline-block;
+    overflow: hidden;
+    isolation: isolate;
+    padding-bottom: 0.1em;
+    margin-bottom: -0.1em;
+    background: #000;
+    color: #fafafa;
+  }
+  .text-tide::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 300%;
+    pointer-events: none;
+    background-image: linear-gradient(
+      110deg,
+      #82828c 0%,
+      #82828c 42%,
+      #bbf7d0 47%,
+      #fafafa 50%,
+      #bbf7d0 53%,
+      #82828c 58%,
+      #82828c 100%
+    );
+    mix-blend-mode: multiply;
+    will-change: transform;
+    animation: tide-sweep 5.5s linear infinite;
+  }
 }
 
 .x-ui {
@@ -194,7 +222,7 @@ a:active, button:active, [role="button"]:active { transform: scale(0.985); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   [data-reveal] { opacity: 1; transform: none; transition: none; }
-  .text-tide { animation: none; background-position: 0 0; }
+  .text-tide::after { animation: none; transform: translate3d(-33.3333%, 0, 0); }
   a:active, button:active, [role="button"]:active { transform: none; }
 }
 

@@ -140,11 +140,13 @@ export function Landing() {
       <MagneticDotGrid />
       <SiteHeader />
       <div className="relative z-10">
-        <Hero />
-        <WorksWith />
-        <HowItWorks />
-        <Safety />
-        <Free />
+        <main>
+          <Hero />
+          <WorksWith />
+          <HowItWorks />
+          <Safety />
+          <Free />
+        </main>
         <SiteFooter />
       </div>
     </div>

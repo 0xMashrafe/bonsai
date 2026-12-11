@@ -32,6 +32,7 @@ describe('Bonsai launch site', () => {
     expect(document.querySelector('.hero-meta')).toBeNull();
     expect(document.querySelectorAll('#top a[href]').length).toBe(3);
     expect(document.querySelectorAll('[data-reveal]').length).toBeGreaterThan(3);
+    expect(document.querySelectorAll('main')).toHaveLength(1);
   });
 
   it('uses the production domain for canonical and social preview URLs', () => {

@@ -10,20 +10,12 @@ export function startSmoothScroll(): () => void {
 
   let destroyed = false;
   let started = false;
-  let idleTimer = 0;
-  let idleCallback = 0;
   let onClick: ((event: MouseEvent) => void) | null = null;
 
   const init = () => {
     if (destroyed || started) return;
     started = true;
     window.removeEventListener('wheel', init);
-    window.removeEventListener('load', scheduleIdle);
-    window.clearTimeout(idleTimer);
-    if (idleCallback && 'cancelIdleCallback' in window) {
-      window.cancelIdleCallback(idleCallback);
-      idleCallback = 0;
-    }
 
     void import('lenis').then(({ default: LenisClass }) => {
       if (destroyed) return;
@@ -38,10 +30,12 @@ export function startSmoothScroll(): () => void {
 
       onClick = (event: MouseEvent) => {
         const target = event.target as HTMLElement | null;
-        const anchor = target?.closest<HTMLAnchorElement>('a[href^="#"]');
+        const anchor = target?.closest<HTMLAnchorElement>('a[href^="#"], a[href^="/#"]');
         if (!anchor) return;
-        const id = anchor.getAttribute('href');
+        const href = anchor.getAttribute('href');
+        const id = href?.startsWith('/#') ? href.slice(1) : href;
         if (!id || id === '#') return;
+        if (href?.startsWith('/#') && location.pathname !== '/') return;
         const section = document.querySelector<HTMLElement>(id);
         if (!section) return;
         event.preventDefault();
@@ -52,30 +46,11 @@ export function startSmoothScroll(): () => void {
     });
   };
 
-  const scheduleIdle = () => {
-    if (destroyed || started) return;
-    idleTimer = window.setTimeout(() => {
-      if (destroyed || started) return;
-      if ('requestIdleCallback' in window) {
-        idleCallback = window.requestIdleCallback(() => init(), { timeout: 1000 });
-      } else {
-        init();
-      }
-    }, 1200);
-  };
-
   window.addEventListener('wheel', init, { once: true, passive: true });
-  if (document.readyState === 'complete') scheduleIdle();
-  else window.addEventListener('load', scheduleIdle, { once: true });
 
   return () => {
     destroyed = true;
     window.removeEventListener('wheel', init);
-    window.removeEventListener('load', scheduleIdle);
-    window.clearTimeout(idleTimer);
-    if (idleCallback && 'cancelIdleCallback' in window) {
-      window.cancelIdleCallback(idleCallback);
-    }
     if (frame) window.cancelAnimationFrame(frame);
     if (onClick) document.removeEventListener('click', onClick);
     instance?.destroy();

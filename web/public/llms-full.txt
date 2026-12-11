@@ -55,6 +55,16 @@ Bonsai is a free, local-first Chrome side-panel extension for desktop Chromium b
 2. **Open your extensions page**: Go to chrome://extensions and turn on Developer mode in the top right corner.
 3. **Load the folder**: Choose Load unpacked, then pick the unzipped Bonsai folder. Pin Bonsai to your toolbar.
 
+## Guides
+
+- [All Guides](https://bonsai-x.vercel.app/guides): Practical notes on X unfollow safety, feed decay, free 2026 alternatives, OAuth security, and following triage.
+- [how to unfollow inactive accounts on X without getting locked](https://bonsai-x.vercel.app/guides/how-to-unfollow-inactive-accounts-on-x-safely): Unfollowing inactive accounts on X safely depends far more on speed per 15 minutes than on total daily volume. Even though standard accounts allow roughly 400 combined follow actions per day, firing more than 30 to 50 unfollows in a rapid burst regularly triggers temporary rate limits or unusual activity locks. Keep sessions small, pause on any slowdown, and verify before cutting.
+- [why your X feed feels broken after years of following](https://bonsai-x.vercel.app/guides/why-your-x-feed-feels-broken-after-years-of-following): Your X feed breaks over time because both timelines are shaped by outdated follows: the Following tab fills with pivoted or repost-heavy accounts from past interests, while the For You model uses your follow graph, recent replies, and dwell time to pull louder adjacent clusters into your screen.
+- [free Circleboom alternatives in 2026: an honest breakdown](https://bonsai-x.vercel.app/guides/free-circleboom-alternatives-2026): Most "free" X unfollow tools in 2026 let you inspect your following list behind an account link before locking actual unfollows behind paid tiers like Circleboom Pro (~$29.99/mo billed annually, ~$44.99/mo monthly) or Redact Pro ($95.88/year). If you just want to clean your personal desktop X following list with zero subscription, manual pruning or a local-first extension like Bonsai avoids the paywall trap.
+- [local Chrome extensions vs cloud OAuth tools: security teardown](https://bonsai-x.vercel.app/guides/local-chrome-extensions-vs-oauth-x-tools): Cloud OAuth X tools receive long-lived remote tokens so external servers can read data or post actions while your laptop is shut off. Browser-local extensions stay inside your logged-in Chrome tab without handing passwords or OAuth tokens to a third-party server, but still demand checking exact network requests and permissions.
+- [how to audit your X following list without unfollowing friends](https://bonsai-x.vercel.app/guides/how-to-audit-your-x-following-without-unfollowing-friends): Auditing your X following list safely means separating social ties from feed noise: keep and lock real mutuals (muting loud acquaintances instead of unfollowing), keep high-signal non-followers you actually read, and target genuinely dead, spammy, or off-topic accounts using a practice queue first.
+- [why pasting console unfollow scripts locks X accounts (and how to fix it)](https://bonsai-x.vercel.app/guides/why-pasting-console-unfollow-scripts-gets-x-accounts-locked): Pasting free browser console snippets to unfollow everyone in seconds triggers X unusual activity locks because rapid zero-delay button loops violate anti-automation velocity thresholds and lack realistic user pacing. Stop scripts immediately, unlock only on official x.com, and wait 24 to 48 hours before resuming slow manual or batched trims.
+
 ## Full FAQs
 
 ### Is Bonsai safe for my X account?
@@ -101,6 +111,7 @@ Not today. Bonsai is a desktop Chromium extension for Chrome, Brave, Edge, and A
 
 - [Bonsai Home](https://bonsai-x.vercel.app/): Product overview, interactive hero preview, safety architecture, and license details.
 - [Download Bonsai](https://bonsai-x.vercel.app/download): Direct ZIP download (v2.1.0), checksum verification, install steps, and FAQs.
+- [Guides](https://bonsai-x.vercel.app/guides): Practical X cleanup, rate-limit safety, and extension privacy guides.
 - [Interactive Studio Demo](https://bonsai-x.vercel.app/studio): Try Review, Queue, and Done tabs in practice mode with sample profiles.
 - [Privacy Policy](https://bonsai-x.vercel.app/privacy): Local storage guarantees, zero tracking cookies, and opt-in bug reporting details.
 - [Terms of Use](https://bonsai-x.vercel.app/terms): Plain-English personal-use terms under FSL-1.1-MIT.

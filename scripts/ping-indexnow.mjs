@@ -5,9 +5,16 @@ const HOST = 'bonsai-x.vercel.app';
 const BASE_URL = `https://${HOST}`;
 const TIMEOUT_MS = 15_000;
 const KEY_PATTERN = /^([a-f0-9]{32})\.txt$/;
+function loadGuideRoutes() {
+  const source = readFileSync(resolve('web/src/guides-content.ts'), 'utf8');
+  return [...source.matchAll(/^\s*slug:\s*'([a-z0-9-]+)'/gm)].map(match => `/guides/${match[1]}`);
+}
+
 const URL_LIST = [
   `${BASE_URL}/`,
   `${BASE_URL}/download`,
+  `${BASE_URL}/guides`,
+  ...loadGuideRoutes().map(route => `${BASE_URL}${route}`),
   `${BASE_URL}/studio`,
   `${BASE_URL}/privacy`,
   `${BASE_URL}/terms`,

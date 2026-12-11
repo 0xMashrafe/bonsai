@@ -8,11 +8,21 @@ Bonsai reads profiles that X has already loaded in your browser, lets you sort w
 
 - [Bonsai Home](https://bonsai-x.vercel.app/): Product overview, interactive X side-panel preview, safety architecture, and license summary.
 - [Download Bonsai](https://bonsai-x.vercel.app/download): Direct ZIP download, SHA-256 verification, unpacked Chrome install instructions, pace rules, and FAQs.
+- [Guides](https://bonsai-x.vercel.app/guides): Practical guides on X unfollow limits, feed cleanup, 2026 alternatives, OAuth security, and following triage.
 - [Interactive Studio Demo](https://bonsai-x.vercel.app/studio): Try the Review, Queue, and Done side-panel workflow with sample profiles without touching a real X account.
 - [Privacy Policy](https://bonsai-x.vercel.app/privacy): Local storage guarantees, cookieless analytics disclosure, and opt-in bug reporting details.
 - [Terms of Use](https://bonsai-x.vercel.app/terms): Plain-English personal-use terms under FSL-1.1-MIT and account safety guidance.
 - [Download Metadata](https://bonsai-x.vercel.app/download-meta.json): Machine-readable release metadata containing the latest version, ZIP filename, byte size, and SHA-256 hash.
 - [XML Sitemap](https://bonsai-x.vercel.app/sitemap.xml): Canonical URL index for all public Bonsai routes.
+
+## Guides
+
+- [How to Unfollow Inactive Accounts on X Without Getting Locked](https://bonsai-x.vercel.app/guides/how-to-unfollow-inactive-accounts-on-x-safely): Daily and 15-minute X unfollow rate limits, batch pacing, and slowdown recovery.
+- [Why Your X Feed Feels Broken After Years of Following](https://bonsai-x.vercel.app/guides/why-your-x-feed-feels-broken-after-years-of-following): Why stale follow graphs spoil Following and For You, plus step-by-step feed reset advice.
+- [Free Circleboom Alternatives in 2026](https://bonsai-x.vercel.app/guides/free-circleboom-alternatives-2026): Honest 2026 comparison of manual pruning, Bonsai, Circleboom Pro, Redact Pro, and scripts.
+- [Local Chrome Extensions vs Cloud OAuth Tools](https://bonsai-x.vercel.app/guides/local-chrome-extensions-vs-oauth-x-tools): How to inspect Chrome extension traffic in DevTools and revoke old X OAuth apps.
+- [How to Audit Your X Following List Without Unfollowing Friends](https://bonsai-x.vercel.app/guides/how-to-audit-your-x-following-without-unfollowing-friends): Protecting mutuals and quiet lurkers, muting vs unfollowing, and practice mode triage.
+- [Why Pasting Console Unfollow Scripts Locks X Accounts](https://bonsai-x.vercel.app/guides/why-pasting-console-unfollow-scripts-gets-x-accounts-locked): Why zero-delay loops trigger unusual activity locks and safe recovery steps.
 
 ## Full Documentation
 

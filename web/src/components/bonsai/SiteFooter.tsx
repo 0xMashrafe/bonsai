@@ -5,7 +5,7 @@ import { ScrambleText } from './ScrambleText';
 import { TactileButton } from './TactileButton';
 
 const columns: [string, [string, string][]][] = [
-  ['product', [['how it works', '/#how'], ['live demo', '/studio'], ['download', '/download']]],
+  ['product', [['how it works', '/#how'], ['live demo', '/studio'], ['guides', '/guides'], ['download', '/download']]],
   ['safety', [['human rhythm', '/#safety'], ['practice mode', '/#safety'], ['auto pause', '/#safety']]],
   ['project', [['github', GITHUB_URL], ['releases', RELEASES_URL], ['FSL-1.1-MIT', LICENSE_URL]]],
   ['legal', [['terms', '/terms'], ['privacy', '/privacy']]],

@@ -1,6 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 const BASE_URL = (process.env.SEO_AUDIT_BASE_URL ?? 'https://bonsai-x.vercel.app').replace(/\/+$/, '');
 const TIMEOUT_MS = 15_000;
-const ROUTES = ['/', '/download', '/studio', '/privacy', '/terms'];
+
+function loadGuideRoutes() {
+  const source = readFileSync(resolve('web/src/guides-content.ts'), 'utf8');
+  return [...source.matchAll(/^\s*slug:\s*'([a-z0-9-]+)'/gm)].map(match => `/guides/${match[1]}`);
+}
+
+const GUIDE_ROUTES = loadGuideRoutes();
+const ROUTES = ['/', '/download', '/guides', ...GUIDE_ROUTES, '/studio', '/privacy', '/terms'];
 
 function decodeHtml(value) {
   return value
@@ -92,7 +102,9 @@ async function run() {
       const headOk = Boolean(title) && Boolean(description) && canonical === expectedCanonical;
       record(headOk, `Route ${route}`, `HTTP 200 | title(${title.length}) | canonical=${canonical === expectedCanonical ? 'ok' : canonical || 'missing'}`);
 
-      if (route === '/' || route === '/download') {
+      const isGuideIndex = route === '/guides';
+      const isGuideDetail = route.startsWith('/guides/');
+      if (route === '/' || route === '/download' || isGuideIndex || isGuideDetail) {
         const rawBlocks = extractJsonLd(html);
         const parsed = [];
         let validJson = rawBlocks.length > 0;
@@ -106,16 +118,33 @@ async function run() {
           }
         }
         const types = parsed.map(item => item['@type']);
-        const software = parsed.find(item => item['@type'] === 'SoftwareApplication');
-        const softwareOk = Boolean(software && software.name && software.url && software.offers && Array.isArray(software.featureList) && software.featureList.length > 0);
+        let schemaOk = validJson;
 
-        let schemaOk = validJson && softwareOk;
-        if (route === '/download') {
+        if (route === '/' || route === '/download') {
+          const software = parsed.find(item => item['@type'] === 'SoftwareApplication');
+          const softwareOk = Boolean(software && software.name && software.url && software.offers && Array.isArray(software.featureList) && software.featureList.length > 0);
+          schemaOk = schemaOk && softwareOk;
+          if (route === '/download') {
+            const faq = parsed.find(item => item['@type'] === 'FAQPage');
+            const howTo = parsed.find(item => item['@type'] === 'HowTo');
+            const faqOk = Boolean(faq && Array.isArray(faq.mainEntity) && faq.mainEntity.length > 0 && faq.mainEntity.every(q => q.name && q.acceptedAnswer?.text));
+            const howToOk = Boolean(howTo && howTo.name && Array.isArray(howTo.step) && howTo.step.length > 0);
+            schemaOk = schemaOk && faqOk && howToOk;
+          }
+        } else if (isGuideIndex) {
+          const collection = parsed.find(item => item['@type'] === 'CollectionPage');
+          const breadcrumb = parsed.find(item => item['@type'] === 'BreadcrumbList');
+          const colOk = Boolean(collection && collection.name && collection.url && Array.isArray(collection.hasPart) && collection.hasPart.length >= GUIDE_ROUTES.length);
+          const crumbOk = Boolean(breadcrumb && Array.isArray(breadcrumb.itemListElement) && breadcrumb.itemListElement.length >= 2);
+          schemaOk = schemaOk && colOk && crumbOk;
+        } else if (isGuideDetail) {
+          const article = parsed.find(item => item['@type'] === 'Article');
+          const breadcrumb = parsed.find(item => item['@type'] === 'BreadcrumbList');
           const faq = parsed.find(item => item['@type'] === 'FAQPage');
-          const howTo = parsed.find(item => item['@type'] === 'HowTo');
-          const faqOk = Boolean(faq && Array.isArray(faq.mainEntity) && faq.mainEntity.length > 0 && faq.mainEntity.every(q => q.name && q.acceptedAnswer?.text));
-          const howToOk = Boolean(howTo && howTo.name && Array.isArray(howTo.step) && howTo.step.length > 0);
-          schemaOk = schemaOk && faqOk && howToOk;
+          const articleOk = Boolean(article && article.headline && article.description && article.datePublished && article.dateModified);
+          const crumbOk = Boolean(breadcrumb && Array.isArray(breadcrumb.itemListElement) && breadcrumb.itemListElement.length >= 3);
+          const faqOk = Boolean(faq && Array.isArray(faq.mainEntity) && faq.mainEntity.length >= 3 && faq.mainEntity.every(q => q.name && q.acceptedAnswer?.text));
+          schemaOk = schemaOk && articleOk && crumbOk && faqOk;
         }
         record(schemaOk, `JSON-LD ${route}`, `types=[${types.join(', ')}]`);
 
@@ -156,8 +185,8 @@ async function run() {
   const staticChecks = [
     { path: '/robots.txt', method: 'GET', validate: text => text.includes('Sitemap:') },
     { path: '/sitemap.xml', method: 'GET', validate: text => text.includes('<urlset') && ROUTES.every(route => text.includes(`${BASE_URL}${route}`)) },
-    { path: '/llms.txt', method: 'GET', validate: text => /^# Bonsai\b/m.test(text) && text.includes('/llms-full.txt') },
-    { path: '/llms-full.txt', method: 'GET', validate: text => /^# Bonsai\b/m.test(text) && text.includes('## Full FAQs') },
+    { path: '/llms.txt', method: 'GET', validate: text => /^# Bonsai\b/m.test(text) && text.includes('/llms-full.txt') && text.includes('/guides') },
+    { path: '/llms-full.txt', method: 'GET', validate: text => /^# Bonsai\b/m.test(text) && text.includes('## Full FAQs') && text.includes('## Guides') && GUIDE_ROUTES.every(route => text.includes(route)) },
     { path: '/download-meta.json', method: 'GET', validate: text => { const meta = JSON.parse(text); return Boolean(meta.version && /^[a-f0-9]{64}$/.test(meta.sha256)); } },
     { path: '/downloads/bonsai-chrome.zip', method: 'HEAD', validate: (_, res) => Number(res.headers.get('content-length') ?? '0') > 0 },
   ];

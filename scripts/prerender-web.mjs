@@ -33,7 +33,7 @@ const template = rawTemplate.replace(
   `${fontPreloads}\n    <style>${compiledCss}</style>`,
 );
 
-const { renderRoute, buildLlmsFull } = await import(pathToFileURL(resolve('dist/server/entry-server.js')).href);
+const { renderRoute, buildLlmsFull, GUIDE_SLUGS } = await import(pathToFileURL(resolve('dist/server/entry-server.js')).href);
 
 function writePage(htmlPath, head, body) {
   const html = template
@@ -48,6 +48,8 @@ const routes = [
   ['/download', 'dist/web/download/index.html'],
   ['/terms', 'dist/web/terms/index.html'],
   ['/privacy', 'dist/web/privacy/index.html'],
+  ['/guides', 'dist/web/guides/index.html'],
+  ...GUIDE_SLUGS.map(slug => [`/guides/${slug}`, `dist/web/guides/${slug}/index.html`]),
 ];
 for (const [route, file] of routes) {
   const rendered = renderRoute(route);
@@ -88,4 +90,4 @@ writePage('dist/web/404.html', notFoundHead, '');
 const llmsFull = buildLlmsFull();
 writeFileSync(resolve('dist/web/llms-full.txt'), llmsFull);
 writeFileSync(resolve('web/public/llms-full.txt'), llmsFull);
-console.log('Prerender complete: 4 routes, studio shell, 404, and llms-full.txt.');
+console.log(`Prerender complete: ${routes.length} routes, studio shell, 404, and llms-full.txt.`);

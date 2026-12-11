@@ -6,12 +6,15 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import { Analytics } from '@vercel/analytics/react';
 import { Landing } from './components/bonsai/Landing';
 import { ScrambleText } from './components/bonsai/ScrambleText';
+import { applyHeadMeta } from './head-sync';
 import { isLocalPreview, ROUTE_META, SITE_URL } from './site-content';
 import { useSiteEffects } from './useSiteEffects';
 
 const DownloadPage = lazy(() => import('./pages/DownloadPage').then(m => ({ default: m.DownloadPage })));
 const TermsPage = lazy(() => import('./pages/TermsPage').then(m => ({ default: m.TermsPage })));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then(m => ({ default: m.PrivacyPage })));
+const GuidesIndexPage = lazy(() => import('./pages/GuidesIndexPage').then(m => ({ default: m.GuidesIndexPage })));
+const GuideDetailPage = lazy(() => import('./pages/GuideDetailPage').then(m => ({ default: m.GuideDetailPage })));
 const NotFound = lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFound })));
 const StudioPage = lazy(async () => {
   const [, { App }] = await Promise.all([
@@ -36,36 +39,14 @@ function SiteFrame({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-const path = location.pathname;
+const path = location.pathname.replace(/\/+$/, '') || '/';
 const container = document.getElementById('root')!;
 
 function syncHead(route: string) {
   const key = (route in ROUTE_META ? route : '/') as keyof typeof ROUTE_META;
   const meta = ROUTE_META[key];
   const canonicalUrl = key === '/' ? `${SITE_URL}/` : `${SITE_URL}${key}`;
-  const seo = { ...meta, canonical: canonicalUrl, image: `${SITE_URL}/og-image.png` };
-  document.title = seo.title;
-  const set = (selector: string, attribute: string, value: string) => {
-    let node = document.head.querySelector<HTMLMetaElement>(selector);
-    if (!node) {
-      node = document.createElement('meta');
-      const [key, name] = attribute.split('=');
-      node.setAttribute(key!, name!);
-      document.head.append(node);
-    }
-    node.setAttribute('content', value);
-  };
-  set('meta[name="description"]', 'name=description', seo.description);
-  let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-  if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.append(canonical); }
-  canonical.href = seo.canonical;
-  set('meta[property="og:title"]', 'property=og:title', seo.title);
-  set('meta[property="og:description"]', 'property=og:description', seo.description);
-  set('meta[property="og:url"]', 'property=og:url', seo.canonical);
-  set('meta[property="og:image"]', 'property=og:image', seo.image);
-  set('meta[name="twitter:title"]', 'name=twitter:title', seo.title);
-  set('meta[name="twitter:description"]', 'name=twitter:description', seo.description);
-  set('meta[name="twitter:image"]', 'name=twitter:image', seo.image);
+  applyHeadMeta({ ...meta, canonical: canonicalUrl, image: `${SITE_URL}/og-image.png` });
 }
 
 if (path === '/studio') {
@@ -97,6 +78,25 @@ if (path === '/studio') {
   const rendered = container.firstElementChild?.getAttribute('data-page');
   const expected = path.slice(1);
   if (container.hasChildNodes() && rendered === expected) hydrateRoot(container, page);
+  else {
+    container.replaceChildren();
+    createRoot(container).render(page);
+  }
+} else if (path === '/guides') {
+  const analytics = isLocalPreview() ? null : <Analytics />;
+  const page = <><SiteFrame><Suspense fallback={null}><GuidesIndexPage /></Suspense></SiteFrame>{analytics}</>;
+  const rendered = container.firstElementChild?.getAttribute('data-page');
+  if (container.hasChildNodes() && rendered === 'guides') hydrateRoot(container, page);
+  else {
+    container.replaceChildren();
+    createRoot(container).render(page);
+  }
+} else if (/^\/guides\/[^/]+$/.test(path)) {
+  const slug = path.slice('/guides/'.length);
+  const analytics = isLocalPreview() ? null : <Analytics />;
+  const page = <><SiteFrame><Suspense fallback={null}><GuideDetailPage slug={slug} /></Suspense></SiteFrame>{analytics}</>;
+  const rendered = container.firstElementChild?.getAttribute('data-page');
+  if (container.hasChildNodes() && rendered === `guide-${slug}`) hydrateRoot(container, page);
   else {
     container.replaceChildren();
     createRoot(container).render(page);

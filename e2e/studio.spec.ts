@@ -527,8 +527,58 @@ test('every route exposes one main landmark and text-tide uses GPU-composited tr
     expect(animation.props).not.toContain('backgroundPositionY');
   }
 
-  for (const route of ['/download', '/terms', '/privacy', '/studio', '/this-branch-was-pruned']) {
+  for (const route of ['/download', '/terms', '/privacy', '/studio', '/guides', '/guides/free-circleboom-alternatives-2026', '/this-branch-was-pruned']) {
     await page.goto(route, { waitUntil: 'networkidle' });
     await expect(page.locator('main')).toHaveCount(1);
+  }
+});
+
+test('guides index and all guide pages render cleanly with zero overflow, axe pass, and zero index bundle leaks', async ({ page }) => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const guideSource = readFileSync(resolve('web/src/guides-content.ts'), 'utf8');
+  const guideSlugs = [...guideSource.matchAll(/^\s*slug:\s*'([a-z0-9-]+)'/gm)].map(match => match[1]);
+  expect(guideSlugs.length).toBe(6);
+
+  const assetDir = resolve('dist/web/assets');
+  const assets = readdirSync(assetDir);
+  const entryBundle = assets.find(file => /^index-.*\.js$/.test(file));
+  const guidesChunk = assets.find(file => /^guides-content-.*\.js$/.test(file));
+  expect(entryBundle).toBeTruthy();
+  expect(guidesChunk).toBeTruthy();
+  const entryCode = readFileSync(resolve(assetDir, entryBundle!), 'utf8');
+  expect(entryCode).not.toContain('free Circleboom alternatives in 2026');
+  expect(entryCode).not.toContain('Short Answer');
+  expect(entryCode).not.toContain('unusual activity locks');
+  for (const slug of guideSlugs) expect(entryCode).not.toContain(slug);
+
+  const homeScripts: string[] = [];
+  let capturedHome = false;
+  page.on('request', request => {
+    if (!capturedHome && request.resourceType() === 'script') homeScripts.push(new URL(request.url()).pathname);
+  });
+  await page.goto('/', { waitUntil: 'load' });
+  capturedHome = true;
+  expect(homeScripts.some(item => /Guide|guides-content/.test(item))).toBe(false);
+  await expect(page.locator('footer').getByRole('link', { name: 'guides', exact: true })).toHaveAttribute('href', '/guides');
+
+  const guideRoutes = ['/guides', ...guideSlugs.map(slug => `/guides/${slug}`)];
+  for (const width of [1440, 360]) {
+    await page.setViewportSize({ width, height: width === 360 ? 844 : 900 });
+    for (const route of guideRoutes) {
+      await page.goto(route, { waitUntil: 'networkidle' });
+      await expect(page.locator('main')).toHaveCount(1);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+      expect(overflow, `${route} horizontal overflow at ${width}px`).toBe(true);
+
+      await page.addScriptTag({ path: axePath });
+      const results = await page.evaluate(async () => {
+        const axe = (window as unknown as { axe: { run: () => Promise<{ violations: { id: string; impact: string | null; nodes: unknown[] }[] }> } }).axe;
+        return axe.run();
+      });
+      const serious = results.violations.filter(item => ['serious', 'critical'].includes(item.impact ?? ''));
+      expect(serious, `${route} axe at ${width}px`).toEqual([]);
+    }
   }
 });

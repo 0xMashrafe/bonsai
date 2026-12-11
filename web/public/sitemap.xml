@@ -2,6 +2,13 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://bonsai-x.vercel.app/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>https://bonsai-x.vercel.app/download</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://bonsai-x.vercel.app/guides</loc><lastmod>2026-12-11</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://bonsai-x.vercel.app/guides/how-to-unfollow-inactive-accounts-on-x-safely</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://bonsai-x.vercel.app/guides/why-your-x-feed-feels-broken-after-years-of-following</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://bonsai-x.vercel.app/guides/free-circleboom-alternatives-2026</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://bonsai-x.vercel.app/guides/local-chrome-extensions-vs-oauth-x-tools</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://bonsai-x.vercel.app/guides/how-to-audit-your-x-following-without-unfollowing-friends</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://bonsai-x.vercel.app/guides/why-pasting-console-unfollow-scripts-gets-x-accounts-locked</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://bonsai-x.vercel.app/studio</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://bonsai-x.vercel.app/terms</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
   <url><loc>https://bonsai-x.vercel.app/privacy</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>

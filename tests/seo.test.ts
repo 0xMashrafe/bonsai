@@ -2,16 +2,24 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildLlmsFull, getRouteSeo, headHtml } from '../web/src/seo';
 import { FAQS, INSTALL_STEPS } from '../web/src/download-content';
+import { GUIDES, GUIDES_INDEX_META } from '../web/src/guides-content';
+
+const BANNED_JARGON = /\b(graphql|manifest|json|dom|byok|dry-run|circuit breaker)\b/i;
 
 describe('SEO and discovery metadata', () => {
   it('uses exact production canonicals and social images', () => {
     expect(getRouteSeo('/').canonical).toBe('https://bonsai-x.vercel.app/');
     expect(getRouteSeo('/download').canonical).toBe('https://bonsai-x.vercel.app/download');
     expect(getRouteSeo('/privacy').image).toBe('https://bonsai-x.vercel.app/og-image.png');
+    expect(getRouteSeo('/guides').canonical).toBe('https://bonsai-x.vercel.app/guides');
+    for (const guide of GUIDES) {
+      expect(getRouteSeo(`/guides/${guide.slug}`).canonical).toBe(`https://bonsai-x.vercel.app/guides/${guide.slug}`);
+      expect(headHtml(`/guides/${guide.slug}`)).toContain('property="og:type" content="article"');
+    }
     expect(headHtml('/download')).toContain('application/ld+json');
   });
 
-  it('emits SoftwareApplication, WebSite, FAQPage, and HowTo where needed', () => {
+  it('emits SoftwareApplication, WebSite, FAQPage, HowTo, CollectionPage, Article, and BreadcrumbList schemas', () => {
     const home = getRouteSeo('/').jsonLd.map(value => value['@type']);
     const download = getRouteSeo('/download').jsonLd.map(value => value['@type']);
     expect(home).toEqual(expect.arrayContaining(['SoftwareApplication', 'WebSite']));
@@ -19,19 +27,94 @@ describe('SEO and discovery metadata', () => {
     const faq = getRouteSeo('/download').jsonLd.find(value => value['@type'] === 'FAQPage') as { mainEntity: unknown[] };
     expect(faq.mainEntity).toHaveLength(FAQS.length);
     expect(FAQS.length).toBeGreaterThanOrEqual(8);
+
+    const guidesIndex = getRouteSeo('/guides').jsonLd.map(value => value['@type']);
+    expect(guidesIndex).toEqual(expect.arrayContaining(['CollectionPage', 'BreadcrumbList']));
+
+    for (const guide of GUIDES) {
+      const seo = getRouteSeo(`/guides/${guide.slug}`);
+      const types = seo.jsonLd.map(value => value['@type']);
+      expect(types).toEqual(expect.arrayContaining(['Article', 'BreadcrumbList', 'FAQPage']));
+
+      const article = seo.jsonLd.find(value => value['@type'] === 'Article') as Record<string, unknown>;
+      expect(article.datePublished).toBe('2026-12-11');
+      expect(article.dateModified).toBe('2026-12-11');
+
+      const guideFaq = seo.jsonLd.find(value => value['@type'] === 'FAQPage') as {
+        mainEntity: { name: string; acceptedAnswer: { text: string } }[];
+      };
+      expect(guideFaq.mainEntity).toHaveLength(guide.faqs.length);
+      guide.faqs.forEach((item, index) => {
+        expect(guideFaq.mainEntity[index]?.name).toBe(item.question);
+        expect(guideFaq.mainEntity[index]?.acceptedAnswer.text).toBe(item.answer);
+      });
+    }
   });
 
-  it('formats llms.txt per llmstxt.org with H1, blockquote summary, and Markdown links', () => {
+  it('keeps guide metadata unique, scannable, and strictly free of em dashes or banned terms', () => {
+    expect(GUIDES.length).toBeGreaterThanOrEqual(5);
+    expect(GUIDES.length).toBeLessThanOrEqual(6);
+    expect(GUIDES_INDEX_META.title.length).toBeLessThanOrEqual(65);
+    expect(GUIDES_INDEX_META.description.length).toBeGreaterThanOrEqual(120);
+    expect(GUIDES_INDEX_META.description.length).toBeLessThanOrEqual(160);
+
+    const titles = new Set<string>([GUIDES_INDEX_META.title]);
+    const descriptions = new Set<string>([GUIDES_INDEX_META.description]);
+
+    for (const guide of GUIDES) {
+      expect(guide.title.length).toBeLessThanOrEqual(65);
+      expect(guide.description.length).toBeGreaterThanOrEqual(120);
+      expect(guide.description.length).toBeLessThanOrEqual(160);
+      titles.add(guide.title);
+      descriptions.add(guide.description);
+
+      const copy = [
+        guide.title,
+        guide.description,
+        guide.h1,
+        guide.shortAnswer,
+        ...guide.intro,
+        ...(guide.table ? [guide.table.caption, ...guide.table.headers, ...guide.table.rows.flat()] : []),
+        ...guide.sections.flatMap(section => [
+          section.heading,
+          section.directAnswer,
+          ...section.paragraphs,
+          ...(section.bullets?.flatMap(item => [item.label, item.text]) ?? []),
+          ...(section.steps?.flatMap(item => [item.title, item.detail]) ?? []),
+        ]),
+        ...guide.faqs.flatMap(faq => [faq.question, faq.answer]),
+      ].join(' ');
+
+      expect(copy).not.toContain('\u2014');
+      expect(copy).not.toMatch(BANNED_JARGON);
+    }
+
+    expect(titles.size).toBe(GUIDES.length + 1);
+    expect(descriptions.size).toBe(GUIDES.length + 1);
+  });
+
+  it('includes /guides and all guide articles in sitemap.xml', () => {
+    const sitemap = readFileSync('web/public/sitemap.xml', 'utf8');
+    expect(sitemap).toContain('<loc>https://bonsai-x.vercel.app/guides</loc>');
+    for (const guide of GUIDES) {
+      expect(sitemap).toContain(`<loc>https://bonsai-x.vercel.app/guides/${guide.slug}</loc>`);
+    }
+  });
+
+  it('formats llms.txt per llmstxt.org with H1, blockquote summary, guides, and Markdown links', () => {
     const llms = readFileSync('web/public/llms.txt', 'utf8');
     expect(llms).toMatch(/^# Bonsai\b/m);
     expect(llms).toMatch(/^> .+/m);
     expect(llms).toMatch(/^## .+/m);
+    expect(llms).toContain('## Guides');
     expect(llms).not.toContain('\u2014');
 
     const markdownLinks = [...llms.matchAll(/\[[^\]]+\]\((https:\/\/[^)]+)\)/g)].map(match => match[1]);
     expect(markdownLinks).toEqual(expect.arrayContaining([
       'https://bonsai-x.vercel.app/',
       'https://bonsai-x.vercel.app/download',
+      'https://bonsai-x.vercel.app/guides',
+      ...GUIDES.map(guide => `https://bonsai-x.vercel.app/guides/${guide.slug}`),
       'https://bonsai-x.vercel.app/studio',
       'https://bonsai-x.vercel.app/privacy',
       'https://bonsai-x.vercel.app/terms',
@@ -47,18 +130,20 @@ describe('SEO and discovery metadata', () => {
     expect(stripped).not.toMatch(/https?:\/\//);
   });
 
-  it('generates llms-full.txt with H1, blockquote, install steps, FAQs, and clean copy', () => {
+  it('generates llms-full.txt with H1, blockquote, install steps, guides, FAQs, and clean copy', () => {
     const generated = buildLlmsFull();
     const published = readFileSync('web/public/llms-full.txt', 'utf8');
     expect(published).toBe(generated);
     expect(published).toMatch(/^# Bonsai\b/m);
     expect(published).toMatch(/^> .+/m);
     expect(published).toContain('Version: 2.1.0');
+    expect(published).toContain('## Guides');
     expect(published).not.toContain('\u2014');
     const prose = published.replace(/https?:\/\/[^\s)]+/g, '');
-    expect(prose).not.toMatch(/\b(graphql|manifest|json|dom|byok|dry-run|circuit breaker)\b/i);
+    expect(prose).not.toMatch(BANNED_JARGON);
 
     for (const step of INSTALL_STEPS) expect(published).toContain(step.title);
+    for (const guide of GUIDES) expect(published).toContain(`https://bonsai-x.vercel.app/guides/${guide.slug}`);
     for (const faq of FAQS) {
       expect(published).toContain(faq.question);
       expect(published).toContain(faq.answer);

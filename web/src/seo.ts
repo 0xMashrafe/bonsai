@@ -1,22 +1,39 @@
 import { FAQS, INSTALL_STEPS, LIMITS, PROS, SAFETY_RULES } from './download-content';
+import { getGuideBySlug, GUIDES, GUIDES_INDEX_META } from './guides-content';
 import { GITHUB_URL, ISSUES_URL, LICENSE_URL, RELEASES_URL, ROUTE_META, SITE_URL, VERSION } from './site-content';
 
-export type SitePath = '/' | '/download' | '/terms' | '/privacy';
+export type GuidePath = '/guides' | `/guides/${string}`;
+export type SitePath = '/' | '/download' | '/terms' | '/privacy' | GuidePath;
 
 export interface RouteSeo {
   title: string;
   description: string;
   canonical: string;
   image: string;
+  ogType: 'website' | 'article';
   jsonLd: Record<string, unknown>[];
 }
 
 export function routeMeta(path: string): { title: string; description: string } {
-  return ROUTE_META[path as SitePath] ?? ROUTE_META['/'];
+  const route = normalizeSitePath(path);
+  if (route === '/guides') {
+    return { title: GUIDES_INDEX_META.title, description: GUIDES_INDEX_META.description };
+  }
+  if (route.startsWith('/guides/')) {
+    const guide = getGuideBySlug(route.slice('/guides/'.length));
+    if (guide) return { title: guide.title, description: guide.description };
+  }
+  return ROUTE_META[route as keyof typeof ROUTE_META] ?? ROUTE_META['/'];
 }
 
 export function normalizeSitePath(path: string): SitePath {
-  return (path in ROUTE_META ? path : '/') as SitePath;
+  const cleaned = path.replace(/\/+$/, '') || '/';
+  if (cleaned === '/guides') return '/guides';
+  if (cleaned.startsWith('/guides/')) {
+    const slug = cleaned.slice('/guides/'.length);
+    if (getGuideBySlug(slug)) return `/guides/${slug}`;
+  }
+  return (cleaned in ROUTE_META ? cleaned : '/') as SitePath;
 }
 
 export interface RouteHeadMeta {
@@ -28,7 +45,7 @@ export interface RouteHeadMeta {
 
 export function getRouteHeadMeta(path: string): RouteHeadMeta {
   const route = normalizeSitePath(path);
-  const meta = ROUTE_META[route];
+  const meta = routeMeta(route);
   const canonical = route === '/' ? `${SITE_URL}/` : `${SITE_URL}${route}`;
   const image = `${SITE_URL}/og-image.png`;
   return { ...meta, canonical, image };
@@ -39,6 +56,7 @@ export function getRouteSeo(path: string): RouteSeo {
   const { title, description, canonical, image } = getRouteHeadMeta(route);
   const meta = { title, description };
   const jsonLd: Record<string, unknown>[] = [];
+  let ogType: 'website' | 'article' = 'website';
   const app = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
@@ -98,7 +116,72 @@ export function getRouteSeo(path: string): RouteSeo {
       isPartOf: { '@type': 'WebSite', name: 'Bonsai', url: `${SITE_URL}/` },
     });
   }
-  return { ...meta, canonical, image, jsonLd };
+  if (route === '/guides') {
+    jsonLd.push(
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: meta.title,
+        url: canonical,
+        description: meta.description,
+        isPartOf: { '@type': 'WebSite', name: 'Bonsai', url: `${SITE_URL}/` },
+        hasPart: GUIDES.map(guide => ({
+          '@type': 'Article',
+          headline: guide.h1,
+          url: `${SITE_URL}/guides/${guide.slug}`,
+          datePublished: guide.publishedAt,
+          dateModified: guide.updatedAt,
+        })),
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+          { '@type': 'ListItem', position: 2, name: 'Guides', item: canonical },
+        ],
+      },
+    );
+  }
+  if (route.startsWith('/guides/')) {
+    const guide = getGuideBySlug(route.slice('/guides/'.length));
+    if (guide) {
+      ogType = 'article';
+      jsonLd.push(
+        {
+          '@context': 'https://schema.org',
+          '@type': 'Article',
+          headline: guide.h1,
+          description: guide.description,
+          datePublished: guide.publishedAt,
+          dateModified: guide.updatedAt,
+          mainEntityOfPage: canonical,
+          image,
+          author: { '@type': 'Organization', name: 'Bonsai', url: `${SITE_URL}/` },
+          publisher: { '@type': 'Organization', name: 'Bonsai', url: `${SITE_URL}/` },
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+            { '@type': 'ListItem', position: 2, name: 'Guides', item: `${SITE_URL}/guides` },
+            { '@type': 'ListItem', position: 3, name: guide.category, item: canonical },
+          ],
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: guide.faqs.map(faq => ({
+            '@type': 'Question',
+            name: faq.question,
+            acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+          })),
+        },
+      );
+    }
+  }
+  return { ...meta, canonical, image, ogType, jsonLd };
 }
 
 export function headHtml(path: string): string {
@@ -107,7 +190,7 @@ export function headHtml(path: string): string {
     `<title>${escapeHtml(seo.title)}</title>`,
     `<meta name="description" content="${escapeAttr(seo.description)}" />`,
     `<link rel="canonical" href="${seo.canonical}" />`,
-    `<meta property="og:type" content="website" />`,
+    `<meta property="og:type" content="${seo.ogType}" />`,
     `<meta property="og:site_name" content="Bonsai" />`,
     `<meta property="og:title" content="${escapeAttr(seo.title)}" />`,
     `<meta property="og:description" content="${escapeAttr(seo.description)}" />`,
@@ -173,6 +256,11 @@ export function buildLlmsFull(): string {
     '',
     ...INSTALL_STEPS.map((step, index) => `${index + 1}. **${step.title}**: ${step.body}`),
     '',
+    '## Guides',
+    '',
+    `- [All Guides](${SITE_URL}/guides): Practical notes on X unfollow safety, feed decay, free 2026 alternatives, OAuth security, and following triage.`,
+    ...GUIDES.map(guide => `- [${guide.h1}](${SITE_URL}/guides/${guide.slug}): ${guide.shortAnswer}`),
+    '',
     '## Full FAQs',
     '',
     ...FAQS.flatMap(faq => [`### ${faq.question}`, '', faq.answer, '']),
@@ -180,6 +268,7 @@ export function buildLlmsFull(): string {
     '',
     `- [Bonsai Home](${SITE_URL}/): Product overview, interactive hero preview, safety architecture, and license details.`,
     `- [Download Bonsai](${SITE_URL}/download): Direct ZIP download (v${VERSION}), checksum verification, install steps, and FAQs.`,
+    `- [Guides](${SITE_URL}/guides): Practical X cleanup, rate-limit safety, and extension privacy guides.`,
     `- [Interactive Studio Demo](${SITE_URL}/studio): Try Review, Queue, and Done tabs in practice mode with sample profiles.`,
     `- [Privacy Policy](${SITE_URL}/privacy): Local storage guarantees, zero tracking cookies, and opt-in bug reporting details.`,
     `- [Terms of Use](${SITE_URL}/terms): Plain-English personal-use terms under FSL-1.1-MIT.`,

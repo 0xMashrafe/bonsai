@@ -499,15 +499,22 @@ test('inlines critical CSS, preloads fonts, defers offscreen canvases and skips 
   }
 });
 
-test('every route exposes one main landmark and text-tide uses GPU-composited transforms', async ({ page }) => {
+test('every route exposes one main landmark, text-tide uses GPU opacity without clipping, and FREE shimmers only while visible', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/', { waitUntil: 'load' });
+  await page.waitForTimeout(300);
+
   const animationReport = await page.evaluate(() => {
+    const firstLine = document.querySelector('#top h1 > span:first-child')!;
+    const badge = firstLine.querySelector('span')!;
+    const tide = document.querySelector('#top h1 .text-tide')!;
+    const tideStyle = getComputedStyle(tide);
     const animations = document.getAnimations().map(animation => {
       const effect = animation.effect as KeyframeEffect | null;
       const keyframes = effect?.getKeyframes() ?? [];
       const props = keyframes.flatMap(frame => Object.keys(frame)).filter(key => !['offset', 'easing', 'composite', 'computedOffset'].includes(key));
       return {
-        target: effect?.target?.tagName ?? '',
+        target: (effect?.target as HTMLElement | null)?.className ?? '',
         pseudo: effect?.pseudoElement ?? '',
         props,
       };
@@ -515,17 +522,42 @@ test('every route exposes one main landmark and text-tide uses GPU-composited tr
     return {
       mainCount: document.querySelectorAll('main').length,
       tideCount: document.querySelectorAll('.text-tide').length,
+      tideBg: tideStyle.backgroundColor,
+      tideOverflow: tideStyle.overflow,
+      badgeBottom: badge.getBoundingClientRect().bottom,
+      tideTop: tide.getBoundingClientRect().top,
+      wakeWidthAtLoad: (document.querySelector('[data-testid="ascii-wake"]') as HTMLCanvasElement).width,
       animations,
     };
   });
   expect(animationReport.mainCount).toBe(1);
   expect(animationReport.tideCount).toBe(3);
+  expect(animationReport.tideBg).toBe('rgba(0, 0, 0, 0)');
+  expect(animationReport.tideOverflow).not.toBe('hidden');
+  expect(animationReport.badgeBottom).toBeLessThanOrEqual(animationReport.tideTop + 1);
+  expect(animationReport.wakeWidthAtLoad).toBe(300);
   expect(animationReport.animations.length).toBeGreaterThanOrEqual(3);
   for (const animation of animationReport.animations) {
     expect(animation.props).not.toContain('backgroundPosition');
     expect(animation.props).not.toContain('backgroundPositionX');
     expect(animation.props).not.toContain('backgroundPositionY');
   }
+
+  // Verify FREE (ASCIIWake) animates ambiently when scrolled into view with zero hover/click, and pauses off-screen.
+  const wake = page.getByTestId('ascii-wake');
+  await wake.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
+  const frameA = await wake.evaluate(el => (el as HTMLCanvasElement).toDataURL());
+  await page.waitForTimeout(500);
+  const frameB = await wake.evaluate(el => (el as HTMLCanvasElement).toDataURL());
+  expect(frameB, 'FREE ambient wave must change pixels over 500ms while visible').not.toBe(frameA);
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(250);
+  const offA = await wake.evaluate(el => (el as HTMLCanvasElement).toDataURL());
+  await page.waitForTimeout(500);
+  const offB = await wake.evaluate(el => (el as HTMLCanvasElement).toDataURL());
+  expect(offB, 'FREE must pause rendering once scrolled off-screen').toBe(offA);
 
   for (const route of ['/download', '/terms', '/privacy', '/studio', '/guides', '/guides/free-circleboom-alternatives-2026', '/this-branch-was-pruned']) {
     await page.goto(route, { waitUntil: 'networkidle' });

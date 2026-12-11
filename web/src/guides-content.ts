@@ -136,7 +136,7 @@ export const GUIDES: readonly GuideArticle[] = [
         directAnswer:
           'Stop immediately at the first rate-limit toast, retry slowdown, or captcha prompt, and pause all follow/unfollow activity for at least 24 hours. Pushing through throttled responses is the fastest way to upgrade a mild cooldown into a multi-day lock.',
         paragraphs: [
-          'Community reports on Reddit repeatedly show the same pattern: someone ignores one "Rate limit exceeded" banner, waits ten minutes, runs their script again, and wakes up locked behind phone verification or write restrictions.',
+          'That pattern repeats constantly during aggressive cleanups: someone ignores one "Rate limit exceeded" banner, waits ten minutes, runs their script again, and wakes up locked behind phone verification or write restrictions.',
           'If your clicks stall or X rejects an unfollow call, close the workflow, leave the account alone until the next day, and lower your daily cap by half when you resume.',
         ],
       },
@@ -182,7 +182,7 @@ export const GUIDES: readonly GuideArticle[] = [
     shortAnswer:
       'Your X feed breaks over time because both timelines are shaped by outdated follows: the Following tab fills with pivoted or repost-heavy accounts from past interests, while the For You model uses your follow graph, recent replies, and dwell time to pull louder adjacent clusters into your screen.',
     intro: [
-      'A common complaint across Reddit and X search queries is why a timeline suddenly feels full of arguments, recycled threads, or topics you walked away from three years ago. Clearing the app cache or reinstalling the mobile client does nothing, because the clutter sits inside your social graph and behavioral model.',
+      'Eventually an aging X account crosses a quiet threshold: you open Home expecting updates from friends and builders you chose years ago, and instead wade through arguments, recycled threads, or topics you lost interest in three years back. Clearing the app cache or reinstalling the mobile client does nothing, because the clutter lives inside your social graph and behavioral signals.',
       'Even switching exclusively to the reverse-chronological Following tab stops working nicely once your following list passes 800 or 1,500 accounts. Half of them go silent, a third pivot into political outrage or affiliate threads, and genuine updates from real people get buried ten minutes after posting.',
     ],
     sections: [
@@ -295,7 +295,7 @@ export const GUIDES: readonly GuideArticle[] = [
     shortAnswer:
       'Most "free" X unfollow tools in 2026 let you inspect your following list behind an account link before locking actual unfollows behind paid tiers like Circleboom Pro (~$29.99/mo billed annually, ~$44.99/mo monthly) or Redact Pro ($95.88/year). If you just want to clean your personal desktop X following list with zero subscription, manual pruning or a local-first extension like Bonsai avoids the paywall trap.',
     intro: [
-      'Search "free twitter unfollow tool" or "circleboom alternative" on Reddit and Trustpilot, and the same story repeats verbatim: someone links their X account, waits for their following list to load, sees dozens of non-followers highlighted, and hits a surprise monthly paywall the moment they try to act on the scan.',
+      'Nearly every "free unfollow tool" search ends the exact same way: you connect your X account, wait several minutes for your following list to load, see dozens of inactive handles highlighted, and then hit a mandatory monthly paywall the second you click Unfollow.',
       'Paid cloud tools are not scams for teams that need scheduled publishing or cross-platform deletion, but most individual users only want to tidy an overgrown X account once without handing over a credit card or remembering two separate cancellation pages.',
     ],
     table: {
@@ -317,7 +317,7 @@ export const GUIDES: readonly GuideArticle[] = [
           'Running cloud dashboards on X official paid APIs costs operators real money every month, so SaaS tools allow free previews to acquire signups and gate actual bulk mutations behind Pro plans.',
         paragraphs: [
           'Back in 2018, dozens of tiny free websites connected to X for pennies. After X gated its developer tiers behind high monthly minimums, cloud tools had to recover infrastructure costs from fewer paying subscribers.',
-          'Where frustration boils over on Trustpilot and Reddit is onboarding: Circleboom Twitter prices tweet deletion on Limited (~$9.99/mo annual or ~$27.99/mo monthly), gates unfollowing and non-follower filtering behind Pro (~$29.99/mo annual or ~$44.99/mo monthly), bills Circleboom Publish as a separate product, and generally treats subscriptions as non-refundable on automatic renewal.',
+          'The catch most users discover late is the tier structure: Circleboom Twitter prices tweet deletion on Limited (~$9.99/mo annual or ~$27.99/mo monthly), gates unfollowing and non-follower filtering behind Pro (~$29.99/mo annual or ~$44.99/mo monthly), bills Circleboom Publish as a separate product, and generally treats subscriptions as non-refundable on automatic renewal (averaging ~2 out of 5 stars on Trustpilot).',
         ],
       },
       {
@@ -334,7 +334,7 @@ export const GUIDES: readonly GuideArticle[] = [
         id: 'when-paid-tools-win',
         heading: 'When should you actually pay for Circleboom or Redact instead of using Bonsai?',
         directAnswer:
-          'Pay for Circleboom if you manage brand/client accounts from one web dashboard, need analytics for up to 25,000+ accounts, or want scheduled publishing; pay for Redact Pro if you want one tool to wipe posts across Reddit, Discord, Facebook, and X.',
+          'Pay for Circleboom if you manage brand/client accounts from one web dashboard, need analytics for large accounts (25,000+ followers), or want scheduled publishing; pay for Redact Pro if you want one tool to wipe posts across Reddit, Discord, Facebook, and X.',
         paragraphs: [
           'Bonsai intentionally refuses to compete on everything. It has no social scheduler, no follower growth charts, no multi-client agency workspace, and no old-tweet bulk eraser.',
           'Redact excels when privacy minimalism is your main goal across 35 platforms at once. Circleboom fits social managers whose company expenses the monthly fee and who prefer cloud filtering without leaving a desktop browser open.',
@@ -420,8 +420,8 @@ export const GUIDES: readonly GuideArticle[] = [
         directAnswer:
           'Granting OAuth access creates an ongoing server-to-X permission token stored by an external company until you revoke it, whereas local extensions act solely inside your own desktop browser session without sending X credentials away.',
         paragraphs: [
-          'With cloud SaaS dashboards, their server holds your authorization token and calls X APIs from cloud IP ranges. On Trustpilot and Reddit, users occasionally report linked web apps keeping cached profile snapshots after logout or triggering follow prompts they did not expect.',
-          'By contrast, a local browser side panel reads details already rendered on x.com/following inside Chrome memory and saves decisions strictly in local Chrome storage (`chrome.storage.local`). Nothing leaves your computer unless you explicitly run an optional AI request or choose to preview and send an opt-in bug report.',
+          'With cloud SaaS dashboards, their server holds your authorization token and calls X APIs from cloud IP ranges. Once granted, a remote app can keep reading or storing cached profile snapshots long after you close your browser tab, and poorly vetted dashboards can even trigger unexpected follow prompts upon linking.',
+          'By contrast, a local browser side panel reads details already rendered on x.com/following inside Chrome memory and saves decisions strictly inside Chrome local storage. Nothing leaves your computer unless you explicitly run an optional AI request or choose to preview and submit an opt-in issue report with handles, links, emails, and bios stripped.',
         ],
       },
       {
@@ -598,7 +598,7 @@ export const GUIDES: readonly GuideArticle[] = [
           'Running your review queue in practice mode lets you walk through triage decisions, inspect pacing counts, and rehearse unfollows without touching a single live X follow state.',
         paragraphs: [
           'Fear of irreversible mistakes stops most cleanups before they start. Testing a small queue in practice mode confirms you kept close friends locked, validates how AI sorting interpreted vague bios, and leaves your real X account untouched until you switch practice mode off.',
-          'Once live trimming runs, Bonsai paces only your explicit Cut list during daytime windows and records every trimmed handle locally across a 14-day view with one-click reversal links if you ever second-guess a choice.',
+          'Once live trimming runs, Bonsai paces only your explicit Cut list during daytime windows and records every trimmed handle locally across a 14-day view, pairing an Undo action (which reverts the cleaning log entry back to Review) with a direct Open on X link so you can visit their profile and follow again anytime.',
         ],
       },
     ],
@@ -621,7 +621,7 @@ export const GUIDES: readonly GuideArticle[] = [
       {
         question: 'What if I unfollow someone by mistake during a cleanup?',
         answer:
-          'Bonsai records trimmed accounts in your local Done history so you can see who was unfollowed and Undo or re-visit any profile cleanly.',
+          'Bonsai records trimmed accounts in your local Done history so you can Undo the log entry back to Review and click Open on X to visit their profile and re-follow directly.',
       },
     ],
     relatedSlugs: [
@@ -643,7 +643,7 @@ export const GUIDES: readonly GuideArticle[] = [
     shortAnswer:
       'Pasting free browser console snippets to unfollow everyone in seconds triggers X unusual activity locks because rapid zero-delay button loops violate anti-automation velocity thresholds and lack realistic user pacing. Stop scripts immediately, unlock only on official x.com, and wait 24 to 48 hours before resuming slow manual or batched trims.',
     intro: [
-      'Search "mass unfollow twitter reddit" and half the threads are troubleshooting pleas starting the same way: "I asked AI for a console script to unfollow people quickly, ran it for two minutes, and now X locked my account for unusual activity."',
+      'This happens every day: you paste a short JavaScript loop from a post or chat thread into Chrome DevTools to wipe your following list in two minutes, watch a hundred buttons flip rapidly, and get kicked straight to an "unusual activity" lock screen.',
       'The script usually did not fail because of a syntax mistake. It failed because X anti-abuse defenses measure click cadence, short-window request density, network consistency, and follow-churn velocity far more strictly than casual tutorials mention.',
     ],
     table: {
@@ -664,7 +664,7 @@ export const GUIDES: readonly GuideArticle[] = [
         paragraphs: [
           'Even if someone adds a naive two-second or three-second timer inside a console snippet, firing 20 to 30 identical mutations every minute blows through X short-window limits (~50 requests per 15 minutes) inside three minutes flat.',
           'Worse, X aggregates risk scores across signals. Running a fast script on the same evening you turned on a VPN, switched laptops, or cleared cookies piles automation timing right on top of a new network fingerprint.',
-          'There is also an overlooked browser security risk Reddit moderators warn about constantly: pasting obfuscated JavaScript from random videos or posts gives that code full access inside your logged-in X session.',
+          'There is also an overlooked browser security risk: pasting unverified or obfuscated JavaScript from random videos or posts gives that code full access inside your logged-in X session.',
         ],
         bullets: [
           {

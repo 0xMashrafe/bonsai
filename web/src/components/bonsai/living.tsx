@@ -148,10 +148,12 @@ export function LivingDitherField({ shape = 'mist', color = '#4ADE80', pixel = 3
             const c2 = r2 > 1e-8 ? (hx * hx - hy2) / r2 : 1;
             const c4 = 2 * c2 * c2 - 1;
             const breath = 1 + 0.09 * c2 + 0.05 * c4;
+            const vert = Math.max(0, -c2);
             const gx = Math.max(1e-4, Math.min(nx, 1 - nx) / (0.06 * breath));
-            const gy = Math.max(1e-4, my / (0.105 * breath));
+            const gy = Math.max(1e-4, my / ((0.105 - 0.028 * vert) * breath));
             const shell = Math.min(1, Math.pow(1 / (gx * gx * gx) + 1 / (gy * gy * gy), -1 / 3));
-            base = Math.pow(shell, 2.2) * Math.pow(radial, 1.3) * 0.8;
+            const topFeather = my < 0.024 ? Math.max(0, (my - 0.004) / 0.02) : 1;
+            base = Math.pow(shell, 2.2 - 0.45 * vert) * Math.pow(radial, 1.3) * (0.8 + 0.2 * vert) * topFeather;
           } else if (shape === 'horizon') {
             base = Math.pow(ny, 1.5);
           } else {

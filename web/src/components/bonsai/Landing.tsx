@@ -8,6 +8,7 @@ import { MagneticDotGrid } from './MagneticDotGrid';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { TactileButton } from './TactileButton';
+import { TideText } from './TideText';
 
 export const GITHUB_URL = 'https://github.com/0xMashrafe/bonsai';
 export const RELEASES_URL = `${GITHUB_URL}/releases`;
@@ -37,7 +38,7 @@ function Hero() {
         <h1 className="display text-5xl sm:text-7xl">
           <span className="block whitespace-nowrap text-[#FAFAFA]">clean up your{' '}
             <span className="inline-grid h-[0.9em] w-[0.9em] translate-y-[0.08em] place-items-center rounded-[0.2em] border border-border bg-obsidian align-baseline"><XMark className="h-[0.55em] w-[0.55em]" /></span></span>
-          <span className="text-tide block">following list.</span>
+          <TideText className="mt-[0.14em] block">following list.</TideText>
         </h1>
         <p className="mx-auto mt-6 text-lg leading-relaxed text-muted-foreground">
           <span className="block sm:whitespace-nowrap">use <AiPill name="ChatGPT" />, <AiPill name="Claude" />, or <AiPill name="Gemini" /> to cut noise and keep signal.</span>
@@ -125,7 +126,7 @@ function Safety() {
 function Free() {
   return (
     <section data-reveal className="px-5 py-32">
-      <p className="text-center text-lg"><span className="text-tide">for personal use, bonsai is</span></p>
+      <p className="text-center text-lg"><TideText>for personal use, bonsai is</TideText></p>
       <ASCIIWake word="free" className="mx-auto mt-4 h-[38vw] max-h-[460px] min-h-[160px] max-w-7xl" />
       <ul className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-3 text-sm">
         {['$0, forever', 'runs on your own computer', 'source-available (FSL-1.1-MIT)'].map(item => <li key={item} className="flex items-center gap-2"><span className="h-2.5 w-2.5 bg-keep" />{item}</li>)}

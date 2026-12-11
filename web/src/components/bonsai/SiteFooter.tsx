@@ -3,6 +3,7 @@ import { GITHUB_URL, LICENSE_URL, RELEASES_URL, SITE_URL, VERSION } from '../../
 import { DitherWordmark } from './living';
 import { ScrambleText } from './ScrambleText';
 import { TactileButton } from './TactileButton';
+import { TideText } from './TideText';
 
 const columns: [string, [string, string][]][] = [
   ['product', [['how it works', '/#how'], ['live demo', '/studio'], ['guides', '/guides'], ['download', '/download']]],
@@ -15,7 +16,7 @@ export function SiteFooter() {
   return <footer id="download" data-reveal className="relative overflow-hidden border-t border-border px-5 pt-20">
     <div className="mx-auto grid max-w-6xl gap-12 md:grid-cols-[1.2fr_1fr]">
       <div>
-        <p className="display text-4xl sm:text-5xl"><span className="block">a calmer feed.</span><span className="text-tide block">one slow unfollow at a time.</span></p>
+        <p className="display text-4xl sm:text-5xl"><span className="block">a calmer feed.</span><TideText className="mt-[0.06em] block">one slow unfollow at a time.</TideText></p>
         <div className="mt-8 flex flex-wrap gap-3">
           <TactileButton href="/download?source=footer">download bonsai</TactileButton>
           <TactileButton href={GITHUB_URL} variant="secondary" scramble>view on github</TactileButton>

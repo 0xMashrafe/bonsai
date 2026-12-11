@@ -237,13 +237,18 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
           ctx.fillText(RAMP[index]!, px, py);
         }
       }
-      return pointer !== null || pulling || rings.length > 0 || hasHeat;
+      return visible && !reduce && !document.hidden;
     };
 
     const loop = (t: number) => {
-      if (!visible) {
+      if (!visible || document.hidden) {
         raf = 0;
         last = 0;
+        return;
+      }
+      const interactive = pointer !== null || pulling || rings.length > 0 || heat.some(v => v > 0);
+      if (!interactive && last && t - last < 33) {
+        raf = requestAnimationFrame(loop);
         return;
       }
       if (render(t)) {
@@ -254,7 +259,7 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
       }
     };
     const kick = () => {
-      if (!reduce && visible && !raf) {
+      if (!reduce && visible && !document.hidden && !raf) {
         last = 0;
         raf = requestAnimationFrame(loop);
       }
@@ -323,6 +328,16 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
       canvas.addEventListener('pointercancel', cancel);
       canvas.addEventListener('pointerleave', leave);
     }
+    const onVisibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        last = 0;
+      } else if (visible) {
+        kick();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     let active = true;
     document.fonts?.ready.then(() => {
       if (!active) return;
@@ -341,7 +356,7 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
           return;
         }
         if (!built || dirty) build(dirty);
-        if (pointer !== null || pulling || rings.length > 0 || heat.some(v => v > 0)) kick();
+        kick();
       },
       { rootMargin: '200px 0px' },
     );
@@ -352,6 +367,7 @@ export function ASCIIWake({ word, className = '' }: { word: string; className?: 
       active = false;
       io.disconnect();
       ro.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
       cancelAnimationFrame(raf);
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerdown', down);

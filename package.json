@@ -22,7 +22,8 @@
     "test:extension": "node e2e/extension-smoke.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run build:web",
     "package": "npm run zip && node scripts/package-web.mjs",
-    "seo:ping": "node scripts/ping-indexnow.mjs"
+    "seo:ping": "node scripts/ping-indexnow.mjs",
+    "seo:audit": "node scripts/audit-seo.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter-tight": "^5.3.1",

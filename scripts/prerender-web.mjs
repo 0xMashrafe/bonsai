@@ -33,7 +33,7 @@ const template = rawTemplate.replace(
   `${fontPreloads}\n    <style>${compiledCss}</style>`,
 );
 
-const { renderRoute } = await import(pathToFileURL(resolve('dist/server/entry-server.js')).href);
+const { renderRoute, buildLlmsFull } = await import(pathToFileURL(resolve('dist/server/entry-server.js')).href);
 
 function writePage(htmlPath, head, body) {
   const html = template
@@ -84,4 +84,8 @@ const notFoundHead = [
   '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />',
 ].join('\n    ');
 writePage('dist/web/404.html', notFoundHead, '');
-console.log('Prerender complete: 4 routes, studio shell, and 404.');
+
+const llmsFull = buildLlmsFull();
+writeFileSync(resolve('dist/web/llms-full.txt'), llmsFull);
+writeFileSync(resolve('web/public/llms-full.txt'), llmsFull);
+console.log('Prerender complete: 4 routes, studio shell, 404, and llms-full.txt.');

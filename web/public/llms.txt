@@ -14,6 +14,10 @@ Bonsai reads profiles that X has already loaded in your browser, lets you sort w
 - [Download Metadata](https://bonsai-x.vercel.app/download-meta.json): Machine-readable release metadata containing the latest version, ZIP filename, byte size, and SHA-256 hash.
 - [XML Sitemap](https://bonsai-x.vercel.app/sitemap.xml): Canonical URL index for all public Bonsai routes.
 
+## Full Documentation
+
+- [Bonsai Full Reference](https://bonsai-x.vercel.app/llms-full.txt): Complete single-file reference covering workflow, safety pacing, local-first privacy architecture, supported AI models, install steps, and all FAQs.
+
 ## Source & Releases
 
 - [GitHub Repository](https://github.com/0xMashrafe/bonsai): Source code, issue tracker, and security documentation.

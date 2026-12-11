@@ -1,7 +1,9 @@
 import { Suspense } from 'react';
 import { renderToString } from 'react-dom/server';
 import { Site } from './App';
-import { headHtml, normalizeSitePath } from './seo';
+import { buildLlmsFull, headHtml, normalizeSitePath } from './seo';
+
+export { buildLlmsFull };
 
 export function renderRoute(path: string): { html: string; head: string } {
   const route = normalizeSitePath(path);

@@ -47,6 +47,7 @@ async function verifyLiveEndpoints(key) {
     `${BASE_URL}/sitemap.xml`,
     `${BASE_URL}/robots.txt`,
     `${BASE_URL}/llms.txt`,
+    `${BASE_URL}/llms-full.txt`,
     `${BASE_URL}/google88d53647adbebf4c.html`,
   ];
 
@@ -76,7 +77,7 @@ async function verifyLiveEndpoints(key) {
     }
   }
 
-  return { allHealthy, results };
+  return { allHealthy, results, count: endpoints.length };
 }
 
 async function submitIndexNow(key) {
@@ -102,7 +103,7 @@ async function main() {
   console.log(`Using IndexNow key: ${key}`);
   console.log('Checking live SEO endpoints...');
 
-  const { allHealthy } = await verifyLiveEndpoints(key);
+  const { allHealthy, count } = await verifyLiveEndpoints(key);
   if (!allHealthy) {
     console.error('\nSummary: FAIL (one or more live SEO endpoints did not return valid HTTP 200).');
     process.exitCode = 1;
@@ -120,7 +121,7 @@ async function main() {
     return;
   }
 
-  console.log(`\nSummary: PASS (all 5 SEO endpoints returned 200; IndexNow accepted ${URL_LIST.length} URLs with HTTP ${indexNow.status}).`);
+  console.log(`\nSummary: PASS (all ${count} SEO endpoints returned 200; IndexNow accepted ${URL_LIST.length} URLs with HTTP ${indexNow.status}).`);
 }
 
 main().catch(error => {

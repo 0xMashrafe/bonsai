@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { getRouteSeo, headHtml } from '../web/src/seo';
-import { FAQS } from '../web/src/download-content';
+import { buildLlmsFull, getRouteSeo, headHtml } from '../web/src/seo';
+import { FAQS, INSTALL_STEPS } from '../web/src/download-content';
 
 describe('SEO and discovery metadata', () => {
   it('uses exact production canonicals and social images', () => {
@@ -37,6 +37,7 @@ describe('SEO and discovery metadata', () => {
       'https://bonsai-x.vercel.app/terms',
       'https://bonsai-x.vercel.app/download-meta.json',
       'https://bonsai-x.vercel.app/sitemap.xml',
+      'https://bonsai-x.vercel.app/llms-full.txt',
       'https://github.com/0xMashrafe/bonsai',
       'https://github.com/0xMashrafe/bonsai/releases',
     ]));
@@ -44,5 +45,32 @@ describe('SEO and discovery metadata', () => {
     // Ensure every URL in llms.txt is a proper Markdown link rather than bare text.
     const stripped = llms.replace(/\[[^\]]+\]\(https:\/\/[^)]+\)/g, '');
     expect(stripped).not.toMatch(/https?:\/\//);
+  });
+
+  it('generates llms-full.txt with H1, blockquote, install steps, FAQs, and clean copy', () => {
+    const generated = buildLlmsFull();
+    const published = readFileSync('web/public/llms-full.txt', 'utf8');
+    expect(published).toBe(generated);
+    expect(published).toMatch(/^# Bonsai\b/m);
+    expect(published).toMatch(/^> .+/m);
+    expect(published).toContain('Version: 2.1.0');
+    expect(published).not.toContain('\u2014');
+    const prose = published.replace(/https?:\/\/[^\s)]+/g, '');
+    expect(prose).not.toMatch(/\b(graphql|manifest|json|dom|byok|dry-run|circuit breaker)\b/i);
+
+    for (const step of INSTALL_STEPS) expect(published).toContain(step.title);
+    for (const faq of FAQS) {
+      expect(published).toContain(faq.question);
+      expect(published).toContain(faq.answer);
+    }
+  });
+
+  it('allows search and AI retrieval crawlers in robots.txt', () => {
+    const robots = readFileSync('web/public/robots.txt', 'utf8');
+    for (const agent of ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Claude-SearchBot', 'ClaudeBot', '*']) {
+      expect(robots).toContain(`User-agent: ${agent}`);
+    }
+    expect(robots).not.toMatch(/^Disallow:\s*\//m);
+    expect(robots).toContain('Sitemap: https://bonsai-x.vercel.app/sitemap.xml');
   });
 });

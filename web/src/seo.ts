@@ -1,5 +1,5 @@
-import { FAQS } from './download-content';
-import { GITHUB_URL, LICENSE_URL, ROUTE_META, SITE_URL, VERSION } from './site-content';
+import { FAQS, INSTALL_STEPS, LIMITS, PROS, SAFETY_RULES } from './download-content';
+import { GITHUB_URL, ISSUES_URL, LICENSE_URL, RELEASES_URL, ROUTE_META, SITE_URL, VERSION } from './site-content';
 
 export type SitePath = '/' | '/download' | '/terms' | '/privacy';
 
@@ -123,6 +123,76 @@ export function headHtml(path: string): string {
     ...seo.jsonLd.map(value => `<script type="application/ld+json">${JSON.stringify(value).replaceAll('<', '\\u003c')}</script>`),
   ];
   return tags.join('\n    ');
+}
+
+export function buildLlmsFull(): string {
+  return [
+    '# Bonsai',
+    '',
+    '> Local-first Chrome side-panel extension for curating your X following list with the AI you already use, trimming slowly at a human pace while locking mutuals.',
+    '',
+    `Version: ${VERSION} · License: FSL-1.1-MIT (converts to MIT two years after each release)`,
+    '',
+    '## Overview',
+    '',
+    'Bonsai is a free, local-first Chrome side-panel extension for desktop Chromium browsers (Chrome, Brave, Edge, and Arc). It reads profile details X has already loaded in your logged-in browser tab, helps you sort accounts into Keep, Cut, or Lock with any AI chat you already pay for, and slowly trims only the accounts you explicitly approve.',
+    '',
+    '## How It Works',
+    '',
+    '1. Add Bonsai: download the ZIP archive, unzip it, and load it into Chrome with no signup, card, or password.',
+    '2. Scan your list: open `x.com/following` and press Scan. Mutual followers who follow you back are locked safe automatically.',
+    '3. Let AI sort the noise: copy the profile list into your preferred AI assistant or connect an optional personal key, then review any unsure suggestions in seconds.',
+    '4. Unfollow slowly: Bonsai trims 8 to 10 approved accounts an hour during active daytime hours and pauses for breaks like a human.',
+    '',
+    '## Safety & Rate Pacing',
+    '',
+    ...SAFETY_RULES.map(([title, body]) => `- **${title}**: ${body}`),
+    '',
+    '### Strengths',
+    '',
+    ...PROS.map(item => `- ${item}`),
+    '',
+    '### Current Limitations',
+    '',
+    ...LIMITS.map(item => `- ${item}`),
+    '',
+    '## Local-First Privacy Architecture',
+    '',
+    '- Profiles, bios, follower counts, decisions, and undo history remain inside Chrome local storage on your computer.',
+    '- Bonsai has no user account, no cloud sync server, no background download pings, and no automatic crash telemetry.',
+    '- The extension observes profiles X already loaded in your active session and makes zero extra X profile requests.',
+    '- Bug reports are opt-in only: Bonsai strips handles, profile links, email addresses, and bio text, and shows the full sanitized preview before you decide whether to send.',
+    '- The Bonsai website uses zero advertising or tracking cookies, stores only your sound mute preference locally, and uses cookieless aggregate page counts.',
+    '',
+    '## Supported AI Models',
+    '',
+    '- Copy-and-paste workflow: ChatGPT, Claude, Gemini, Grok, DeepSeek, or any chat interface you already use.',
+    '- Optional direct key mode: connect your own API key in Settings so your browser talks directly to your chosen AI provider with no Bonsai proxy.',
+    '',
+    '## Chrome Installation Steps',
+    '',
+    ...INSTALL_STEPS.map((step, index) => `${index + 1}. **${step.title}**: ${step.body}`),
+    '',
+    '## Full FAQs',
+    '',
+    ...FAQS.flatMap(faq => [`### ${faq.question}`, '', faq.answer, '']),
+    '## Official Links',
+    '',
+    `- [Bonsai Home](${SITE_URL}/): Product overview, interactive hero preview, safety architecture, and license details.`,
+    `- [Download Bonsai](${SITE_URL}/download): Direct ZIP download (v${VERSION}), checksum verification, install steps, and FAQs.`,
+    `- [Interactive Studio Demo](${SITE_URL}/studio): Try Review, Queue, and Done tabs in practice mode with sample profiles.`,
+    `- [Privacy Policy](${SITE_URL}/privacy): Local storage guarantees, zero tracking cookies, and opt-in bug reporting details.`,
+    `- [Terms of Use](${SITE_URL}/terms): Plain-English personal-use terms under FSL-1.1-MIT.`,
+    `- [Download Metadata](${SITE_URL}/download-meta.json): Machine-readable release version, filename, byte size, and SHA-256 checksum.`,
+    `- [XML Sitemap](${SITE_URL}/sitemap.xml): Canonical URL index for public routes.`,
+    `- [Summary Reference (llms.txt)](${SITE_URL}/llms.txt): Concise index for AI assistants and agents.`,
+    `- [Full Documentation (llms-full.txt)](${SITE_URL}/llms-full.txt): Complete single-file reference compiled from site content.`,
+    `- [GitHub Repository](${GITHUB_URL}): Source code and project documentation.`,
+    `- [GitHub Releases](${RELEASES_URL}): Versioned Chrome extension archives and checksums.`,
+    `- [GitHub Issues](${ISSUES_URL}): Bug reports and privacy questions.`,
+    `- [License (FSL-1.1-MIT)](${LICENSE_URL}): Functional Source License 1.1 with two-year conversion to MIT.`,
+    '',
+  ].join('\n');
 }
 
 export function githubUrl(): string {
